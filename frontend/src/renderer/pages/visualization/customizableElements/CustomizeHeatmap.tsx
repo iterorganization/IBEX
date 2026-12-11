@@ -1,5 +1,19 @@
-import { Checkbox, Group, Select, Stack, Switch } from '@mantine/core';
-import { DataGridPlot, DataPlotly } from '../../../types';
+import {
+  Checkbox,
+  Group,
+  NumberInput,
+  SegmentedControl,
+  Select,
+  Stack,
+  Switch,
+  Text,
+} from '@mantine/core';
+import {
+  ContourColoring,
+  CustomPreferences,
+  DataGridPlot,
+  DataPlotly,
+} from '../../../types';
 
 interface CustomizeHeatmapProps {
   customizedDataGrid: DataGridPlot;
@@ -8,6 +22,9 @@ interface CustomizeHeatmapProps {
   setCustomizedDataGrid: React.Dispatch<React.SetStateAction<DataGridPlot>>;
   setApplyToAllHeatmap: React.Dispatch<React.SetStateAction<boolean>>;
 }
+
+const MAX_ISOLINES = 200;
+
 export const CustomizeHeatmap = ({
   customizedDataGrid,
   selectedPlot,
@@ -15,9 +32,13 @@ export const CustomizeHeatmap = ({
   setCustomizedDataGrid,
   setApplyToAllHeatmap,
 }: CustomizeHeatmapProps) => {
-  const updateColorscale = (value: string) => {
+  const preferences = selectedPlot?.customPreferences;
+  const coloring: ContourColoring = preferences?.contourColoring ?? 'none';
+  const showContours = coloring !== 'none';
+
+  const updatePreferences = (changes: Partial<CustomPreferences>) => {
     // New trace objects for the traces that change, and nothing deeper: the
-    // payloads stay shared rather than deep-copied on every colourscale pick.
+    // payloads stay shared rather than deep-copied on every pick.
     setCustomizedDataGrid({
       ...customizedDataGrid,
       plot: customizedDataGrid.plot.map((plot) =>
@@ -26,7 +47,7 @@ export const CustomizeHeatmap = ({
               ...plot,
               customPreferences: {
                 ...plot.customPreferences,
-                colorscale: value,
+                ...changes,
               },
             }
           : plot,
@@ -46,25 +67,105 @@ export const CustomizeHeatmap = ({
           })
         }
       />
+      <Checkbox
+        checked={applyToAllHeatmap}
+        onChange={(event) => setApplyToAllHeatmap(event.currentTarget.checked)}
+        label="Apply to all plots"
+      />
       <Group align="flex-end">
         <Select
           label="Colorscale"
           description="Customize the colorscale"
           placeholder="Customize the colorscale"
           data={['Viridis', 'Cividis', 'RdBu', 'YlGnBu', 'YlOrRd']}
-          value={selectedPlot?.customPreferences?.colorscale || 'Viridis'}
-          onChange={(value) => updateColorscale(value)}
+          value={preferences?.colorscale || 'Viridis'}
+          onChange={(value) => updatePreferences({ colorscale: value })}
           maw={200}
         />
-        <Checkbox
+        <Switch
           mb={8}
-          checked={applyToAllHeatmap}
+          label="Log scale"
+          data-testid="customization-heatmap-log-scale"
+          checked={preferences?.logScale ?? false}
           onChange={(event) =>
-            setApplyToAllHeatmap(event.currentTarget.checked)
+            updatePreferences({ logScale: event.currentTarget.checked })
           }
-          label="Apply to all plots"
         />
       </Group>
+      {preferences?.logScale && (
+        <Text size="xs" c="dimmed" mt={-8}>
+          Values of zero or below have no logarithm and are left blank.
+        </Text>
+      )}
+      <Stack gap="xs">
+        <Text fw={500} size="sm">
+          Isolines
+        </Text>
+        <SegmentedControl
+          data-testid="customization-contour-coloring"
+          data={[
+            { label: 'None', value: 'none' },
+            { label: 'Lines', value: 'lines' },
+            { label: 'Fill', value: 'fill' },
+            { label: 'Heatmap', value: 'heatmap' },
+          ]}
+          value={coloring}
+          onChange={(value) =>
+            updatePreferences({ contourColoring: value as ContourColoring })
+          }
+          maw={340}
+        />
+        <Group align="flex-end">
+          <NumberInput
+            label="Number of isolines"
+            description="Empty: automatic"
+            placeholder="Auto"
+            data-testid="customization-contour-count"
+            disabled={!showContours}
+            min={1}
+            max={MAX_ISOLINES}
+            allowDecimal={false}
+            allowNegative={false}
+            clampBehavior="strict"
+            value={preferences?.contourCount ?? ''}
+            onChange={(value) =>
+              updatePreferences({
+                contourCount:
+                  typeof value === 'number' && value >= 1 ? value : undefined,
+              })
+            }
+            maw={200}
+          />
+          <NumberInput
+            label="Line width"
+            placeholder="0.5"
+            data-testid="customization-contour-line-width"
+            disabled={!showContours}
+            min={0.5}
+            max={5}
+            step={0.5}
+            decimalScale={1}
+            allowNegative={false}
+            clampBehavior="strict"
+            value={preferences?.contourLineWidth ?? ''}
+            onChange={(value) =>
+              updatePreferences({
+                contourLineWidth: typeof value === 'number' ? value : undefined,
+              })
+            }
+            maw={120}
+          />
+        </Group>
+        <Switch
+          label="Show isoline labels"
+          data-testid="customization-contour-labels"
+          disabled={!showContours}
+          checked={preferences?.contourLabels ?? false}
+          onChange={(event) =>
+            updatePreferences({ contourLabels: event.currentTarget.checked })
+          }
+        />
+      </Stack>
     </Stack>
   );
 };
