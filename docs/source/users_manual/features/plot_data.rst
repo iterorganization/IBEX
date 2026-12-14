@@ -23,7 +23,7 @@ By default, the chart title is generated using the node's name, unit, and associ
 We can switch to the 1D / heatmap display by clicking on the corresponding button. Isolines (contours) and a log colour scale are options of the heatmap, set in the :ref:`Heatmap section <customization-heatmap>` of the visual customization.
 
 .. image:: images/plot_data_heatmap.png
-   :alt: Heatmap plot data with
+   :alt: Heatmap plot with the plot mode menu open
    :align: center
 
 Some data has error bands reprented by "_error_upper" & "_error_lower". These error bands can be visualized by switching on "Error bands" as below:
