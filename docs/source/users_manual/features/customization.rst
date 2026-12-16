@@ -117,9 +117,9 @@ With **Apply to all plots** checked, the settings below are applied to all the 2
 
   - **Number of isolines**: exactly this many isolines, evenly spaced between the minimum and maximum of the displayed slice
     (they follow the slice when a coordinate slider moves). Leave it empty to let the plot choose its levels automatically.
-    On a log scale the isolines are evenly spaced in log10 of the values, and their labels show log10 values.
+    On a log scale the isolines are evenly spaced in log10 of the values. With labels shown and no number given, there is one isoline per power of ten.
   - **Line width** of the isolines.
-  - **Show isoline labels**: writes the value of each isoline on it.
+  - **Show isoline labels**: writes the value of each isoline on it. On a log scale the colorbar is then ticked at the isolines, with the same values as their labels.
 
 .. image:: images/customization_heatmap.png
    :alt: Heatmap section of the visual customization

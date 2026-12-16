@@ -80,3 +80,52 @@ export function logColorbarTicks(
     ticktext: tickvals.map((power) => `10<sup>${power}</sup>`),
   };
 }
+
+/**
+ * @description The value 10^`level` as text, to 3 significant digits: plain
+ * digits from 0.01 to 999, else a power of ten (`3.16×10<sup>-4</sup>`), in
+ * the style of the log colorbar ticks.
+ */
+export function formatLogValue(level: number): string {
+  const [mantissa, exponentText] = Math.pow(10, level)
+    .toExponential(2)
+    .split('e');
+  const exponent = Number(exponentText);
+  if (exponent >= -2 && exponent <= 2) {
+    return String(Number(Math.pow(10, level).toPrecision(3)));
+  }
+  const digits = String(Number(mantissa));
+  return `${digits === '1' ? '' : `${digits}×`}10<sup>${exponent}</sup>`;
+}
+
+/**
+ * @description Colorbar ticks at each contour level of a log10 matrix,
+ * labelled with the values themselves. Plotly writes the isoline labels with
+ * the colorbar's tick text when a tick falls on the level, so this is also
+ * what makes those labels show values rather than their log10.
+ */
+export function levelTicks(levels: ContourLevels): {
+  tickvals: number[];
+  ticktext: string[];
+} {
+  const count = Math.round((levels.end - levels.start) / levels.size) + 1;
+  const tickvals: number[] = [];
+  for (let i = 0; i < count; i++) {
+    tickvals.push(levels.start + i * levels.size);
+  }
+  return { tickvals, ticktext: tickvals.map(formatLogValue) };
+}
+
+/**
+ * @description One contour level per power of ten inside the range of a log10
+ * matrix: the automatic levels of a log scale, on round values.
+ * @returns The levels, or null when the range spans fewer than two powers of
+ * ten
+ */
+export function logDecadeLevels(logZ: Matrix): ContourLevels | null {
+  const range = finiteRange(logZ);
+  if (!range) return null;
+  const start = Math.ceil(range.min);
+  const end = Math.floor(range.max);
+  return end - start >= 1 ? { start, end, size: 1 } : null;
+}

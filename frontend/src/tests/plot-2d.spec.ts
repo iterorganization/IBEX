@@ -46,6 +46,11 @@ describe('UI Tests for 2D plot isolines and log scale', function () {
       coloring?: string;
       showlabels?: boolean;
     };
+    colorbar?: {
+      tickmode?: string;
+      tickvals?: number[];
+      ticktext?: string[];
+    };
     hovertemplate?: string;
     hasCustomdata?: boolean;
   };
@@ -62,6 +67,7 @@ describe('UI Tests for 2D plot isolines and log scale', function () {
             type: trace.type,
             autocontour: trace.autocontour,
             contours: { ...trace.contours },
+            colorbar: { ...trace.colorbar },
             hovertemplate: trace.hovertemplate,
             hasCustomdata: Array.isArray(trace.customdata),
           }
@@ -178,5 +184,23 @@ describe('UI Tests for 2D plot isolines and log scale', function () {
       300,
     );
     expect((await read2DTrace()).hovertemplate).to.contain('%{customdata');
+
+    // Isoline labels are written from the colorbar ticks: these must sit on
+    // the levels and read the values, never their (negative) log10
+    await openHeatmapSection();
+    await pickColoring('lines');
+    await writeTextInCssElement('customization-contour-count', '13', true);
+    await findTextElementAndClickIt('Show isoline labels');
+    await saveCustomization();
+    await waitForTraceType('contour');
+
+    const { contours, colorbar } = await read2DTrace();
+    expect(contours.showlabels).to.equal(true);
+    expect(colorbar.tickmode).to.equal('array');
+    expect(colorbar.tickvals).to.have.length(13);
+    colorbar.tickvals.forEach((tick, i) =>
+      expect(tick).to.be.closeTo(contours.start + i * contours.size, 1e-9),
+    );
+    colorbar.ticktext.forEach((text) => expect(text).not.to.match(/^-/));
   });
 });

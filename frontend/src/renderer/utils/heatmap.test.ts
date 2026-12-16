@@ -2,8 +2,11 @@ import { expect } from 'chai';
 import {
   contourLevels,
   finiteRange,
+  formatLogValue,
+  levelTicks,
   log10Matrix,
   logColorbarTicks,
+  logDecadeLevels,
 } from './heatmap';
 
 const levelCount = (levels: { start: number; end: number; size: number }) =>
@@ -105,5 +108,69 @@ describe('logColorbarTicks', () => {
   it('gives up below two powers of ten', () => {
     expect(logColorbarTicks([[0.1, 0.9]])).to.equal(null);
     expect(logColorbarTicks([[null]])).to.equal(null);
+  });
+});
+
+describe('formatLogValue', () => {
+  it('writes plain digits from 0.01 to 999, to 3 significant digits', () => {
+    expect(formatLogValue(0)).to.equal('1');
+    expect(formatLogValue(-1.5)).to.equal('0.0316');
+    expect(formatLogValue(Math.log10(12.5))).to.equal('12.5');
+    expect(formatLogValue(Math.log10(123.456))).to.equal('123');
+  });
+
+  it('writes a power of ten outside that range, never a negative number', () => {
+    expect(formatLogValue(-4)).to.equal('10<sup>-4</sup>');
+    expect(formatLogValue(-3.5)).to.equal('3.16×10<sup>-4</sup>');
+    expect(formatLogValue(Math.log10(2.5e6))).to.equal('2.5×10<sup>6</sup>');
+  });
+
+  it('rounds up to the next power of ten when the digits do', () => {
+    expect(formatLogValue(Math.log10(999.9))).to.equal('10<sup>3</sup>');
+  });
+});
+
+describe('levelTicks', () => {
+  it('puts one tick on each level, labelled with its value', () => {
+    const ticks = levelTicks({ start: -2, end: 1, size: 0.5 });
+    expect(ticks.tickvals).to.deep.equal([-2, -1.5, -1, -0.5, 0, 0.5, 1]);
+    expect(ticks.ticktext).to.deep.equal([
+      '0.01',
+      '0.0316',
+      '0.1',
+      '0.316',
+      '1',
+      '3.16',
+      '10',
+    ]);
+  });
+
+  it('ticks the levels of contourLevels exactly', () => {
+    const levels = contourLevels([[-3.2, 2.7]], 13)!;
+    const ticks = levelTicks(levels);
+    expect(ticks.tickvals).to.have.length(13);
+    expect(ticks.tickvals[0]).to.equal(levels.start);
+    expect(ticks.tickvals[12]).to.be.closeTo(levels.end, 1e-12);
+    ticks.ticktext.forEach((text) => expect(text).not.to.match(/^-/));
+  });
+});
+
+describe('logDecadeLevels', () => {
+  it('puts one level on each power of ten inside the range', () => {
+    expect(
+      logDecadeLevels([
+        [-2.5, null],
+        [1.2, 0.3],
+      ]),
+    ).to.deep.equal({
+      start: -2,
+      end: 1,
+      size: 1,
+    });
+  });
+
+  it('gives up below two powers of ten', () => {
+    expect(logDecadeLevels([[0.1, 0.9]])).to.equal(null);
+    expect(logDecadeLevels([[]])).to.equal(null);
   });
 });

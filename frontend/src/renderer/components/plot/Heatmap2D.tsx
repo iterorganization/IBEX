@@ -14,8 +14,10 @@ import { VerticalSlider } from '../verticalSlider';
 import {
   compareByAxeIndex,
   contourLevels,
+  levelTicks,
   log10Matrix,
   logColorbarTicks,
+  logDecadeLevels,
   emptyUserRelayout,
   getArrayValueFromDependance,
   getFirstArrayValueFromShape,
@@ -262,17 +264,27 @@ export const Heatmap2D = ({
   // On a log scale the colours (and isolines) follow log10 of the values; the
   // hover still reads the values themselves, from `customdata`.
   const shownZ = useMemo(() => (logScale ? log10Matrix(z) : z), [z, logScale]);
-  const logTicks = useMemo(
-    () => (logScale ? logColorbarTicks(shownZ) : null),
-    [logScale, shownZ],
-  );
+  // Isoline labels on a log scale are written from the colorbar ticks (see
+  // `logTicks`), which needs levels known here: Plotly's automatic ones are not.
+  const logLabels = logScale && showContours && contourLabels;
   // Explicit levels so that N isolines means exactly N, on whichever slice the
   // sliders show; null keeps Plotly's automatic levels.
-  const levels = useMemo(
-    () =>
-      showContours && contourCount ? contourLevels(shownZ, contourCount) : null,
-    [showContours, shownZ, contourCount],
-  );
+  const levels = useMemo(() => {
+    if (!showContours) return null;
+    if (contourCount) return contourLevels(shownZ, contourCount);
+    if (logLabels) {
+      return logDecadeLevels(shownZ) ?? contourLevels(shownZ, 10);
+    }
+    return null;
+  }, [showContours, shownZ, contourCount, logLabels]);
+  // Plotly labels an isoline with the colorbar tick text at its level, so with
+  // labels the ticks are the levels, labelled with the values themselves;
+  // otherwise the labels would read log10 of the values.
+  const logTicks = useMemo(() => {
+    if (!logScale) return null;
+    if (logLabels && levels) return levelTicks(levels);
+    return logColorbarTicks(shownZ);
+  }, [logScale, logLabels, levels, shownZ]);
 
   /**
    * Plotly compares `data` by reference, so this array must keep its identity
