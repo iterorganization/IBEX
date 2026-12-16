@@ -35,6 +35,10 @@ describe('UI Tests for 2D plot isolines and log scale', function () {
     `${PROFILES_2D}/`,
   ];
   const PSI = `${PROFILES_2D}/psi`;
+  // psi is <= 0 everywhere in the fixture, so it has no logarithm at all. The
+  // positive part of b_field_r (about 1e-3 to 0.85) gives a log scale with
+  // blank cells and values below 1, whose log10 is negative.
+  const B_FIELD_R = `${PROFILES_2D}/b_field_r`;
 
   type Trace2D = {
     type?: string;
@@ -162,7 +166,7 @@ describe('UI Tests for 2D plot isolines and log scale', function () {
     await setupGrid({
       configName: 'Log scale',
       folders: FOLDERS,
-      leaves: [PSI],
+      leaves: [B_FIELD_R],
     });
     await waitForTraceType('heatmap');
     expect((await read2DTrace()).hasCustomdata).to.equal(false);
