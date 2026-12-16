@@ -143,6 +143,12 @@ export type ErrorBandData = {
 /** How isolines are drawn over a 2D plot; 'none' is a plain heatmap. */
 export type ContourColoring = 'none' | 'lines' | 'fill' | 'heatmap';
 
+/**
+ * What the colours (and isoline levels) of a 2D plot span: the slice shown,
+ * every slice of the payload, or bounds typed by the user.
+ */
+export type ColorRangeMode = 'slice' | 'all' | 'manual';
+
 export type CustomPreferences = {
   colorscale?: string;
   /** Colour the values on a log10 scale; values <= 0 are left blank. */
@@ -154,6 +160,11 @@ export type CustomPreferences = {
   /** Write each isoline's value on it. */
   contourLabels?: boolean;
   contourLineWidth?: number;
+  /** Unset is 'slice': colours rescale to each slice the sliders show. */
+  colorRange?: ColorRangeMode;
+  /** Bounds of the 'manual' range, in data units; unset uses all slices. */
+  colorMin?: number;
+  colorMax?: number;
 };
 
 export type PlotLine = {

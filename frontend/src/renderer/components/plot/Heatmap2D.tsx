@@ -14,7 +14,10 @@ import { VerticalSlider } from '../verticalSlider';
 import {
   compareByAxeIndex,
   contourLevels,
+  finiteRange,
+  fixedColorRange,
   levelTicks,
+  payloadRange,
   log10Matrix,
   logColorbarTicks,
   logDecadeLevels,
@@ -260,31 +263,57 @@ export const Heatmap2D = ({
   const contourLabels = preferences?.contourLabels ?? false;
   const contourLineWidth = preferences?.contourLineWidth;
   const showContours = contourColoring !== 'none';
+  const colorRangeMode = preferences?.colorRange ?? 'slice';
+  const colorMin = preferences?.colorMin;
+  const colorMax = preferences?.colorMax;
 
   // On a log scale the colours (and isolines) follow log10 of the values; the
   // hover still reads the values themselves, from `customdata`.
   const shownZ = useMemo(() => (logScale ? log10Matrix(z) : z), [z, logScale]);
+  // The range of every slice of the payload. It depends on the payload, not on
+  // the cursor, so moving a slider never recomputes it; and it is not computed
+  // at all while the colours follow the slice shown.
+  const fullRange = useMemo(
+    () =>
+      colorRangeMode === 'slice'
+        ? null
+        : payloadRange(selectedPlot?.yData, logScale),
+    [colorRangeMode, selectedPlot?.yData, logScale],
+  );
+  // A range fixed across slices (in the units coloured), so that the colours
+  // and the isolines keep their values while sliding; null follows the slice.
+  const colorRange = useMemo(
+    () =>
+      fixedColorRange(colorRangeMode, fullRange, logScale, colorMin, colorMax),
+    [colorRangeMode, fullRange, logScale, colorMin, colorMax],
+  );
+  // What the colours span: the fixed range, or the slice the sliders show
+  const valueRange = useMemo(
+    () => colorRange ?? finiteRange(shownZ),
+    [colorRange, shownZ],
+  );
   // Isoline labels on a log scale are written from the colorbar ticks (see
   // `logTicks`), which needs levels known here: Plotly's automatic ones are not.
   const logLabels = logScale && showContours && contourLabels;
-  // Explicit levels so that N isolines means exactly N, on whichever slice the
-  // sliders show; null keeps Plotly's automatic levels.
+  // Explicit levels so that N isolines means exactly N, spread over the range
+  // coloured; null keeps Plotly's automatic levels, which follow zmin/zmax when
+  // the range is fixed.
   const levels = useMemo(() => {
     if (!showContours) return null;
-    if (contourCount) return contourLevels(shownZ, contourCount);
+    if (contourCount) return contourLevels(valueRange, contourCount);
     if (logLabels) {
-      return logDecadeLevels(shownZ) ?? contourLevels(shownZ, 10);
+      return logDecadeLevels(valueRange) ?? contourLevels(valueRange, 10);
     }
     return null;
-  }, [showContours, shownZ, contourCount, logLabels]);
+  }, [showContours, valueRange, contourCount, logLabels]);
   // Plotly labels an isoline with the colorbar tick text at its level, so with
   // labels the ticks are the levels, labelled with the values themselves;
   // otherwise the labels would read log10 of the values.
   const logTicks = useMemo(() => {
     if (!logScale) return null;
     if (logLabels && levels) return levelTicks(levels);
-    return logColorbarTicks(shownZ);
-  }, [logScale, logLabels, levels, shownZ]);
+    return logColorbarTicks(valueRange);
+  }, [logScale, logLabels, levels, valueRange]);
 
   /**
    * Plotly compares `data` by reference, so this array must keep its identity
@@ -308,6 +337,12 @@ export const Heatmap2D = ({
           ...(contourLineWidth !== undefined && {
             line: { width: contourLineWidth },
           }),
+        }),
+        // Values outside a fixed range take the colour of its ends
+        ...(colorRange && {
+          zauto: false,
+          zmin: colorRange.min,
+          zmax: colorRange.max,
         }),
         colorscale: preferences?.colorscale || 'Viridis',
         colorbar: {
@@ -349,6 +384,7 @@ export const Heatmap2D = ({
     logScale,
     logTicks,
     levels,
+    colorRange,
     contourColoring,
     contourLabels,
     contourLineWidth,

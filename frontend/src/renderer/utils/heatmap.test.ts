@@ -2,6 +2,8 @@ import { expect } from 'chai';
 import {
   contourLevels,
   finiteRange,
+  fixedColorRange,
+  payloadRange,
   formatLogValue,
   levelTicks,
   log10Matrix,
@@ -38,7 +40,7 @@ describe('contourLevels', () => {
 
   it('gives exactly the requested number of levels inside the range', () => {
     for (const count of [1, 2, 10, 37]) {
-      const levels = contourLevels(z, count);
+      const levels = contourLevels(finiteRange(z), count);
       expect(levelCount(levels)).to.equal(count);
       expect(levels.start).to.be.greaterThan(0);
       expect(levels.end).to.be.lessThan(11);
@@ -46,21 +48,34 @@ describe('contourLevels', () => {
   });
 
   it('spaces the levels evenly between min and max', () => {
-    expect(contourLevels(z, 10)).to.deep.equal({ start: 1, end: 10, size: 1 });
+    expect(contourLevels(finiteRange(z), 10)).to.deep.equal({
+      start: 1,
+      end: 10,
+      size: 1,
+    });
   });
 
   it('puts a single level in the middle of the range', () => {
-    const levels = contourLevels(z, 1);
+    const levels = contourLevels(finiteRange(z), 1);
     expect(levels.start).to.equal(5.5);
     expect(levels.end).to.equal(5.5);
   });
 
+  it('builds the same levels from a range fixed across slices', () => {
+    const fixed = { min: -10, max: 30 };
+    expect(contourLevels(fixed, 3)).to.deep.equal({
+      start: 0,
+      end: 20,
+      size: 10,
+    });
+  });
+
   it('returns null when levels cannot be built', () => {
-    expect(contourLevels(z, 0)).to.equal(null);
-    expect(contourLevels(z, NaN)).to.equal(null);
-    expect(contourLevels([[3, 3]], 5)).to.equal(null);
-    expect(contourLevels([[null, NaN]], 5)).to.equal(null);
-    expect(contourLevels(undefined, 5)).to.equal(null);
+    expect(contourLevels(finiteRange(z), 0)).to.equal(null);
+    expect(contourLevels(finiteRange(z), NaN)).to.equal(null);
+    expect(contourLevels({ min: 3, max: 3 }, 5)).to.equal(null);
+    expect(contourLevels({ min: 4, max: 3 }, 5)).to.equal(null);
+    expect(contourLevels(null, 5)).to.equal(null);
   });
 });
 
@@ -88,7 +103,7 @@ describe('log10Matrix', () => {
 
 describe('logColorbarTicks', () => {
   it('labels each power of ten with its value', () => {
-    expect(logColorbarTicks([[-1.5, 0.2, 2.7]])).to.deep.equal({
+    expect(logColorbarTicks({ min: -1.5, max: 2.7 })).to.deep.equal({
       tickvals: [-1, 0, 1, 2],
       ticktext: [
         '10<sup>-1</sup>',
@@ -100,14 +115,14 @@ describe('logColorbarTicks', () => {
   });
 
   it('keeps about ten labels on wide ranges', () => {
-    const ticks = logColorbarTicks([[-30, 30]]);
+    const ticks = logColorbarTicks({ min: -30, max: 30 });
     expect(ticks.tickvals.length).to.be.at.most(11);
     expect(ticks.tickvals[0]).to.equal(-30);
   });
 
   it('gives up below two powers of ten', () => {
-    expect(logColorbarTicks([[0.1, 0.9]])).to.equal(null);
-    expect(logColorbarTicks([[null]])).to.equal(null);
+    expect(logColorbarTicks({ min: 0.1, max: 0.9 })).to.equal(null);
+    expect(logColorbarTicks(null)).to.equal(null);
   });
 });
 
@@ -146,7 +161,7 @@ describe('levelTicks', () => {
   });
 
   it('ticks the levels of contourLevels exactly', () => {
-    const levels = contourLevels([[-3.2, 2.7]], 13)!;
+    const levels = contourLevels({ min: -3.2, max: 2.7 }, 13)!;
     const ticks = levelTicks(levels);
     expect(ticks.tickvals).to.have.length(13);
     expect(ticks.tickvals[0]).to.equal(levels.start);
@@ -158,10 +173,12 @@ describe('levelTicks', () => {
 describe('logDecadeLevels', () => {
   it('puts one level on each power of ten inside the range', () => {
     expect(
-      logDecadeLevels([
-        [-2.5, null],
-        [1.2, 0.3],
-      ]),
+      logDecadeLevels(
+        finiteRange([
+          [-2.5, null],
+          [1.2, 0.3],
+        ]),
+      ),
     ).to.deep.equal({
       start: -2,
       end: 1,
@@ -170,7 +187,95 @@ describe('logDecadeLevels', () => {
   });
 
   it('gives up below two powers of ten', () => {
-    expect(logDecadeLevels([[0.1, 0.9]])).to.equal(null);
-    expect(logDecadeLevels([[]])).to.equal(null);
+    expect(logDecadeLevels({ min: 0.1, max: 0.9 })).to.equal(null);
+    expect(logDecadeLevels(null)).to.equal(null);
+  });
+});
+
+describe('payloadRange', () => {
+  // (time, x, y): two slices with different ranges
+  const payload = [
+    [
+      [1, 2],
+      [3, 4],
+    ],
+    [
+      [-5, 0.5],
+      [null, 20],
+    ],
+  ];
+
+  it('spans every slice of a payload of any depth', () => {
+    expect(payloadRange(payload)).to.deep.equal({ min: -5, max: 20 });
+    expect(payloadRange([payload, [[[[100]]]]])).to.deep.equal({
+      min: -5,
+      max: 100,
+    });
+    expect(payloadRange([7, 3])).to.deep.equal({ min: 3, max: 7 });
+  });
+
+  it('ignores null, NaN, infinite and non-numeric cells', () => {
+    expect(payloadRange([[[NaN, Infinity, 'a', null, 2]]])).to.deep.equal({
+      min: 2,
+      max: 2,
+    });
+  });
+
+  it('keeps only values above zero for a log scale', () => {
+    expect(payloadRange(payload, true)).to.deep.equal({ min: 0.5, max: 20 });
+    expect(payloadRange([[[-1, 0]]], true)).to.equal(null);
+  });
+
+  it('returns null without any number', () => {
+    expect(payloadRange([])).to.equal(null);
+    expect(payloadRange([[[]]])).to.equal(null);
+    expect(payloadRange(undefined)).to.equal(null);
+  });
+});
+
+describe('fixedColorRange', () => {
+  const full = { min: 0.01, max: 100 };
+
+  it('fixes nothing when the colours follow the slice', () => {
+    expect(fixedColorRange(undefined, full, false)).to.equal(null);
+    expect(fixedColorRange('slice', full, false, 1, 2)).to.equal(null);
+  });
+
+  it('spans every slice, ignoring manual bounds', () => {
+    expect(fixedColorRange('all', full, false, 1, 2)).to.deep.equal(full);
+    expect(fixedColorRange('all', null, false)).to.equal(null);
+  });
+
+  it('spans the manual bounds, each unset one taken from every slice', () => {
+    expect(fixedColorRange('manual', full, false, 1, 2)).to.deep.equal({
+      min: 1,
+      max: 2,
+    });
+    expect(fixedColorRange('manual', full, false, 1)).to.deep.equal({
+      min: 1,
+      max: 100,
+    });
+    expect(fixedColorRange('manual', full, false, undefined, 2)).to.deep.equal({
+      min: 0.01,
+      max: 2,
+    });
+  });
+
+  it('works on log10 of the bounds on a log scale', () => {
+    expect(fixedColorRange('all', full, true)).to.deep.equal({
+      min: -2,
+      max: 2,
+    });
+    // A bound <= 0 has no logarithm: the one of every slice is used
+    expect(fixedColorRange('manual', full, true, -1, 10)).to.deep.equal({
+      min: -2,
+      max: 1,
+    });
+  });
+
+  it('gives up on an empty or inverted range', () => {
+    expect(fixedColorRange('manual', full, false, 5, 5)).to.equal(null);
+    expect(fixedColorRange('manual', full, false, 5, 1)).to.equal(null);
+    expect(fixedColorRange('manual', null, false, 1)).to.equal(null);
   });
 });
