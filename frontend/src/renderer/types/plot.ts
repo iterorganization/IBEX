@@ -140,8 +140,20 @@ export type ErrorBandData = {
   array?: Datum[];
 };
 
+/** How isolines are drawn over a 2D plot; 'none' is a plain heatmap. */
+export type ContourColoring = 'none' | 'lines' | 'fill' | 'heatmap';
+
 export type CustomPreferences = {
   colorscale?: string;
+  /** Colour the values on a log10 scale; values <= 0 are left blank. */
+  logScale?: boolean;
+  /** Unset is 'none': a plain heatmap without isolines. */
+  contourColoring?: ContourColoring;
+  /** Exact number of isolines; unset lets Plotly choose its levels. */
+  contourCount?: number;
+  /** Write each isoline's value on it. */
+  contourLabels?: boolean;
+  contourLineWidth?: number;
 };
 
 export type PlotLine = {
@@ -193,7 +205,7 @@ export type synchronizedList = {
   list: string[];
 };
 
-export type PlotType = '1D' | 'Heatmap' | 'Contour';
+export type PlotType = '1D' | 'Heatmap';
 
 export type GeometryInfos = {
   geometry_node: string;

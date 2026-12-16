@@ -45,9 +45,7 @@ export const GridLayoutPlot = memo(function GridLayoutPlot({
   );
   const [widthGrid, setWidthGrid] = useState(Math.floor(data.w * colWidth));
   const [is3DView, setIs3DView] = useState<boolean>(
-    data?.selectedPlotMode === 'Heatmap' || data?.selectedPlotMode === 'Contour'
-      ? true
-      : false,
+    data?.selectedPlotMode === 'Heatmap',
   );
   const [active3DTab, setActive3DTab] = useState<string>('0');
   const [metadataTabsValue, setMetadataTabsValue] = useState<string>(
@@ -114,12 +112,7 @@ export const GridLayoutPlot = memo(function GridLayoutPlot({
   }, [data.plot]);
 
   useEffect(() => {
-    setIs3DView(
-      data?.selectedPlotMode === 'Heatmap' ||
-        data?.selectedPlotMode === 'Contour'
-        ? true
-        : false,
-    );
+    setIs3DView(data?.selectedPlotMode === 'Heatmap');
   }, [data.selectedPlotMode]);
 
   /**

@@ -1,12 +1,23 @@
 import Plot from 'react-plotly.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Data, Layout } from 'plotly.js';
-import { Axis, Configuration, Coordinates, DataGridPlot } from '../../types';
+import {
+  Axis,
+  Configuration,
+  Coordinates,
+  DataGridPlot,
+  Datum,
+} from '../../types';
 import classe from './SimplePlotly.module.css';
 import { Center, Grid, Group, Select, Stack, Text } from '@mantine/core';
 import { VerticalSlider } from '../verticalSlider';
 import {
   compareByAxeIndex,
+  contourLevels,
+  levelTicks,
+  log10Matrix,
+  logColorbarTicks,
+  logDecadeLevels,
   emptyUserRelayout,
   getArrayValueFromDependance,
   getFirstArrayValueFromShape,
@@ -38,7 +49,6 @@ interface Heatmap2DProps {
   height: number;
   plotIndex: string;
   showSliders: boolean;
-  forcedPlotType?: 'heatmap' | 'contour';
   handleUpdateCoordinate?: (
     coordinate: Coordinates,
     valueIndex: number,
@@ -52,7 +62,6 @@ export const Heatmap2D = ({
   height,
   plotIndex,
   showSliders,
-  forcedPlotType,
   handleUpdateCoordinate,
 }: Heatmap2DProps) => {
   countRender(`Heatmap2D:${itemDataGrid.i}`);
@@ -244,52 +253,112 @@ export const Heatmap2D = ({
    * while nothing it depends on changes. `x`, `y` and `z` already hold private
    * copies, made where they are computed, so nothing is copied here.
    */
-  const plotData = useMemo<Data[]>(
-    () => [
+  const preferences = selectedPlot?.customPreferences;
+  const logScale = preferences?.logScale ?? false;
+  const contourColoring = preferences?.contourColoring ?? 'none';
+  const contourCount = preferences?.contourCount;
+  const contourLabels = preferences?.contourLabels ?? false;
+  const contourLineWidth = preferences?.contourLineWidth;
+  const showContours = contourColoring !== 'none';
+
+  // On a log scale the colours (and isolines) follow log10 of the values; the
+  // hover still reads the values themselves, from `customdata`.
+  const shownZ = useMemo(() => (logScale ? log10Matrix(z) : z), [z, logScale]);
+  // Isoline labels on a log scale are written from the colorbar ticks (see
+  // `logTicks`), which needs levels known here: Plotly's automatic ones are not.
+  const logLabels = logScale && showContours && contourLabels;
+  // Explicit levels so that N isolines means exactly N, on whichever slice the
+  // sliders show; null keeps Plotly's automatic levels.
+  const levels = useMemo(() => {
+    if (!showContours) return null;
+    if (contourCount) return contourLevels(shownZ, contourCount);
+    if (logLabels) {
+      return logDecadeLevels(shownZ) ?? contourLevels(shownZ, 10);
+    }
+    return null;
+  }, [showContours, shownZ, contourCount, logLabels]);
+  // Plotly labels an isoline with the colorbar tick text at its level, so with
+  // labels the ticks are the levels, labelled with the values themselves;
+  // otherwise the labels would read log10 of the values.
+  const logTicks = useMemo(() => {
+    if (!logScale) return null;
+    if (logLabels && levels) return levelTicks(levels);
+    return logColorbarTicks(shownZ);
+  }, [logScale, logLabels, levels, shownZ]);
+
+  /**
+   * Plotly compares `data` by reference, so this array must keep its identity
+   * while nothing it depends on changes. `x`, `y` and `z` already hold private
+   * copies, made where they are computed, so nothing is copied here.
+   */
+  const plotData = useMemo<Data[]>(() => {
+    const zTitle = zAxis?.name
+      ? `${zAxis?.name} ${(zAxis?.unit && '[' + zAxis.unit + ']') || ''}`
+      : '';
+    return [
       {
-        type: forcedPlotType
-          ? forcedPlotType
-          : itemDataGrid.selectedPlotMode === 'Heatmap'
-            ? 'heatmap'
-            : itemDataGrid.selectedPlotMode === 'Contour'
-              ? 'contour'
-              : 'heatmap',
-        contours: {
-          coloring: 'lines',
-        },
-        colorscale: selectedPlot?.customPreferences?.colorscale || 'Viridis',
+        type: showContours ? 'contour' : 'heatmap',
+        ...(showContours && {
+          autocontour: !levels,
+          contours: {
+            coloring: contourColoring,
+            showlabels: contourLabels,
+            ...(levels ?? {}),
+          },
+          ...(contourLineWidth !== undefined && {
+            line: { width: contourLineWidth },
+          }),
+        }),
+        colorscale: preferences?.colorscale || 'Viridis',
         colorbar: {
           title: {
-            text: zAxis?.name
-              ? `${zAxis?.name} ${(zAxis?.unit && '[' + zAxis.unit + ']') || ''}`
-              : '',
+            text: logScale
+              ? logTicks
+                ? `${zTitle} (log scale)`
+                : `log<sub>10</sub> ${zTitle}`
+              : zTitle,
           },
           exponentformat: 'power',
           showexponent: 'all',
           separatethousands: true,
+          ...(logTicks && {
+            tickmode: 'array',
+            tickvals: logTicks.tickvals,
+            ticktext: logTicks.ticktext,
+          }),
         },
         hovertemplate:
-          'x: %{x}<br>' + 'y: %{y}<br>' + 'z: %{z:,.6g}<extra></extra>',
+          'x: %{x}<br>' +
+          'y: %{y}<br>' +
+          (logScale ? 'z: %{customdata:,.6g}' : 'z: %{z:,.6g}') +
+          '<extra></extra>',
         x,
         y,
-        z,
-      },
+        z: shownZ,
+        // The values themselves, not a copy: only read for the hover
+        ...(logScale && { customdata: z as unknown as Datum[][] }),
+      } as Data,
 
-      // Add geometries in contour type
+      // Overlay geometries
       ...(itemDataGrid?.geometries ?? []),
-    ],
-    [
-      forcedPlotType,
-      itemDataGrid.selectedPlotMode,
-      itemDataGrid?.geometries,
-      selectedPlot?.customPreferences?.colorscale,
-      zAxis?.name,
-      zAxis?.unit,
-      x,
-      y,
-      z,
-    ],
-  );
+    ];
+  }, [
+    showContours,
+    itemDataGrid?.geometries,
+    preferences?.colorscale,
+    logScale,
+    logTicks,
+    levels,
+    contourColoring,
+    contourLabels,
+    contourLineWidth,
+    zAxis?.name,
+    zAxis?.unit,
+    x,
+    y,
+    z,
+    shownZ,
+  ]);
 
   return (
     <Grid

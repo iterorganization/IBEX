@@ -306,11 +306,6 @@ export const DataplotCustomization = () => {
                               )
                               .toString()}
                             showSliders={false}
-                            forcedPlotType={
-                              selectedAccordion === 'Heatmap'
-                                ? 'heatmap'
-                                : 'contour'
-                            }
                           />
                         ) : (
                           <SimplePlotly

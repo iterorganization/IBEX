@@ -17,7 +17,6 @@ import {
   IconEdit,
   IconEyeEdit,
   IconTrash,
-  IconTarget,
 } from '@tabler/icons-react';
 import { useElementSize, useHover, useMergedRef } from '@mantine/hooks';
 import {
@@ -95,11 +94,7 @@ export const HoverButtons = React.memo(
     const modes: {
       value: PlotType;
       icon?: React.ReactNode;
-    }[] = [
-      { value: '1D' },
-      { value: 'Heatmap', icon: heatmapLogo },
-      { value: 'Contour', icon: <IconTarget width={22} /> },
-    ];
+    }[] = [{ value: '1D' }, { value: 'Heatmap', icon: heatmapLogo }];
 
     const updateDisplayErrorBands = useCallback(
       (newValue: boolean) => {

@@ -103,11 +103,23 @@ Allows you to customize the appearance of 1D plots:
    :alt: 1D plots section of the visual customization
    :align: center
 
+.. _customization-heatmap:
+
 Heatmap
 ~~~~~~~~~~~~
 
 The **Force axis ratio (1:1)** switch locks the x and y axes to the same scale. It is by default set to true if x and y axis share the same units in 2D plots.
-You can also modify the **color scale** of the heatmap:
+With **Apply to all plots** checked, the settings below are applied to all the 2D plots of the grid.
+
+- **Colorscale** of the heatmap.
+- **Log scale**: colours the values on a logarithmic scale. When the values span at least two powers of ten, the colorbar is labelled with the values at each power of ten; otherwise it shows log10 of the values. Hovering always shows the values themselves. Values of zero or below have no logarithm and are left blank.
+- **Isolines**: *None* (default) draws a plain heatmap. *Lines* draws coloured isolines only, *Fill* fills the bands between them, and *Heatmap* draws them over a smoothed heatmap. When isolines are shown:
+
+  - **Number of isolines**: exactly this many isolines, evenly spaced between the minimum and maximum of the displayed slice
+    (they follow the slice when a coordinate slider moves). Leave it empty to let the plot choose its levels automatically.
+    On a log scale the isolines are evenly spaced in log10 of the values. With labels shown and no number given, there is one isoline per power of ten.
+  - **Line width** of the isolines.
+  - **Show isoline labels**: writes the value of each isoline on it. On a log scale the colorbar is then ticked at the isolines, with the same values as their labels.
 
 .. image:: images/customization_heatmap.png
    :alt: Heatmap section of the visual customization
