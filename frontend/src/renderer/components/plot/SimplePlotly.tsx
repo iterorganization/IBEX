@@ -371,39 +371,36 @@ export const SimplePlotly = ({
               align="flex-end"
               pos="relative"
             >
-              {structuredClone(itemDataGrid.coordinates)
-                .sort(compareByAxeIndex)
-                .map(
-                  (item: Coordinates, valueIndex: number) =>
-                    item.axeIndex !== 0 && ( // Don't send coordinate having axeIndex 0 in verticalSlider because it's the x axis
-                      <VerticalSlider
-                        key={`line_slider_${valueIndex}`}
-                        name={item.name}
-                        valueIndex={item.valueIndex || 0}
-                        data={getArrayValueFromDependance(
-                          itemDataGrid.coordinates,
-                          item.axeIndex,
-                        )}
-                        getValue={(valueIndex) =>
-                          handleUpdateCoordinate(item, valueIndex)
-                        }
-                        maxWidth={
-                          itemDataGrid.coordinates.length &&
-                          itemDataGrid.coordinates.length > coordsUsedInAxes
-                            ? 100 /
-                              (itemDataGrid.coordinates.length -
-                                coordsUsedInAxes)
-                            : 100
-                        }
-                        height={
-                          is3DView
-                            ? height - 80
-                            : height - 80 - SELECT_AXIS_HEIGHT
-                        }
-                        disabled={!isEditing}
-                      />
-                    ),
-                )}
+              {[...itemDataGrid.coordinates].sort(compareByAxeIndex).map(
+                (item: Coordinates, valueIndex: number) =>
+                  item.axeIndex !== 0 && ( // Don't send coordinate having axeIndex 0 in verticalSlider because it's the x axis
+                    <VerticalSlider
+                      key={`line_slider_${valueIndex}`}
+                      name={item.name}
+                      valueIndex={item.valueIndex || 0}
+                      data={getArrayValueFromDependance(
+                        itemDataGrid.coordinates,
+                        item.axeIndex,
+                      )}
+                      getValue={(valueIndex) =>
+                        handleUpdateCoordinate(item, valueIndex)
+                      }
+                      maxWidth={
+                        itemDataGrid.coordinates.length &&
+                        itemDataGrid.coordinates.length > coordsUsedInAxes
+                          ? 100 /
+                            (itemDataGrid.coordinates.length - coordsUsedInAxes)
+                          : 100
+                      }
+                      height={
+                        is3DView
+                          ? height - 80
+                          : height - 80 - SELECT_AXIS_HEIGHT
+                      }
+                      disabled={!isEditing}
+                    />
+                  ),
+              )}
               {itemDataGrid.synchronizedGrids?.list.length && (
                 <div
                   style={{

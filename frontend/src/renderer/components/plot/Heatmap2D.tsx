@@ -334,9 +334,15 @@ export const Heatmap2D = ({
             showlabels: contourLabels,
             ...(levels ?? {}),
           },
-          ...(contourLineWidth !== undefined && {
-            line: { width: contourLineWidth },
-          }),
+          line: {
+            // Plotly smooths isolines into Bezier curves by default; placing
+            // the labels then measures those curves (getPointAtLength) and
+            // made each slider step about 200 ms slower. Straight segments
+            // follow the data exactly and look the same at a few pixels per
+            // cell.
+            smoothing: 0,
+            ...(contourLineWidth !== undefined && { width: contourLineWidth }),
+          },
         }),
         // Values outside a fixed range take the colour of its ends
         ...(colorRange && {
@@ -466,36 +472,34 @@ export const Heatmap2D = ({
                 align="flex-end"
                 pos="relative"
               >
-                {structuredClone(itemDataGrid.coordinates)
-                  .sort(compareByAxeIndex)
-                  .map(
-                    (item: Coordinates, valueIndex: number) =>
-                      item.axeIndex !== 0 &&
-                      item.axeIndex !== 1 && ( // Don't return slider linked to x & y
-                        <VerticalSlider
-                          key={`heatmap_slider_${valueIndex}`}
-                          name={item.name}
-                          valueIndex={item.valueIndex || 0}
-                          data={getArrayValueFromDependance(
-                            itemDataGrid.coordinates,
-                            item.axeIndex,
-                          )}
-                          getValue={(valueIndex) =>
-                            handleUpdateCoordinate(item, valueIndex)
-                          }
-                          maxWidth={
-                            itemDataGrid.coordinates.length &&
-                            itemDataGrid.coordinates.length > coordsUsedInAxes
-                              ? 100 /
-                                (itemDataGrid.coordinates.length -
-                                  coordsUsedInAxes)
-                              : 100
-                          }
-                          height={height - 80 - SELECT_AXIS_HEIGHT}
-                          disabled={!isEditing}
-                        />
-                      ),
-                  )}
+                {[...itemDataGrid.coordinates].sort(compareByAxeIndex).map(
+                  (item: Coordinates, valueIndex: number) =>
+                    item.axeIndex !== 0 &&
+                    item.axeIndex !== 1 && ( // Don't return slider linked to x & y
+                      <VerticalSlider
+                        key={`heatmap_slider_${valueIndex}`}
+                        name={item.name}
+                        valueIndex={item.valueIndex || 0}
+                        data={getArrayValueFromDependance(
+                          itemDataGrid.coordinates,
+                          item.axeIndex,
+                        )}
+                        getValue={(valueIndex) =>
+                          handleUpdateCoordinate(item, valueIndex)
+                        }
+                        maxWidth={
+                          itemDataGrid.coordinates.length &&
+                          itemDataGrid.coordinates.length > coordsUsedInAxes
+                            ? 100 /
+                              (itemDataGrid.coordinates.length -
+                                coordsUsedInAxes)
+                            : 100
+                        }
+                        height={height - 80 - SELECT_AXIS_HEIGHT}
+                        disabled={!isEditing}
+                      />
+                    ),
+                )}
                 {itemDataGrid.synchronizedGrids.list.length && (
                   <div
                     style={{
