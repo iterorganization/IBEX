@@ -1,6 +1,8 @@
 import Plot from 'react-plotly.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Data, Layout } from 'plotly.js';
+// Plotly's named colour scales, as plain data
+import { scales as plotlyScales } from 'plotly.js/src/components/colorscale/scales';
 import {
   Axis,
   Configuration,
@@ -16,6 +18,9 @@ import {
   contourLevels,
   finiteRange,
   fixedColorRange,
+  floorColorscale,
+  floorNonPositive,
+  zeroCrossingFloor,
   levelTicks,
   payloadRange,
   log10Matrix,
@@ -29,6 +34,7 @@ import {
   normalizeIndices,
   swapAxis,
   UserRelayout,
+  ColorStops,
 } from '../../utils';
 import classes from './Heatmap2D.module.css';
 import { useIbexStore } from '../../stores';
@@ -292,20 +298,84 @@ export const Heatmap2D = ({
     () => colorRange ?? finiteRange(shownZ),
     [colorRange, shownZ],
   );
+  // Isolines on a log scale: the cells without a logarithm (<= 0) get a floor
+  // instead of blanks. Plotly would interpolate blanks on every redraw (about
+  // 75 ms per slider step here), draw spurious short isolines along their
+  // edge, and clip the whole trace around them, isolines included.
+  // - Lines alone: a floor well below every level.
+  // - Fill and heatmap: a floor just below the lowest value, drawn through
+  //   Plotly's heatmap colouring with a colour scale transparent at the floor
+  //   (`floorColorscale`), so that those cells stay blank.
+  const floorBlank = logScale && showContours;
+  const colouredFloor = floorBlank && contourColoring !== 'lines';
+  const floor = useMemo(() => {
+    if (!floorBlank || !valueRange) return null;
+    if (!colouredFloor) {
+      return valueRange.min - (valueRange.max - valueRange.min || 1);
+    }
+    // Below a manual range the slice may hold lower values, still drawn
+    const base = Math.min(
+      valueRange.min,
+      colorRange ? (finiteRange(shownZ)?.min ?? valueRange.min) : Infinity,
+    );
+    return { base, value: base - 1e-3 * (valueRange.max - base || 1) };
+  }, [floorBlank, colouredFloor, valueRange, colorRange, shownZ]);
+  const drawnZ = useMemo(() => {
+    if (floor === null) return shownZ;
+    const logZ = shownZ as (number | null)[][];
+    if (typeof floor === 'number') return floorNonPositive(z, logZ, floor);
+    // Coloured: blank beyond the line where the values reach zero
+    return zeroCrossingFloor(
+      z,
+      logZ,
+      floor.base,
+      valueRange.max - floor.base || 1,
+    );
+  }, [floor, shownZ, z, valueRange]);
   // Isoline labels on a log scale are written from the colorbar ticks (see
   // `logTicks`), which needs levels known here: Plotly's automatic ones are not.
   const logLabels = logScale && showContours && contourLabels;
   // Explicit levels so that N isolines means exactly N, spread over the range
   // coloured; null keeps Plotly's automatic levels, which follow zmin/zmax when
-  // the range is fixed.
+  // the range is fixed. Bands filled over a floor need them too.
   const levels = useMemo(() => {
     if (!showContours) return null;
     if (contourCount) return contourLevels(valueRange, contourCount);
-    if (logLabels) {
+    if (logLabels || (colouredFloor && contourColoring === 'fill')) {
       return logDecadeLevels(valueRange) ?? contourLevels(valueRange, 10);
     }
     return null;
-  }, [showContours, valueRange, contourCount, logLabels]);
+  }, [
+    showContours,
+    valueRange,
+    contourCount,
+    logLabels,
+    colouredFloor,
+    contourColoring,
+  ]);
+  const colorscaleName = preferences?.colorscale || 'Viridis';
+  const colorscale = useMemo(() => {
+    if (!floor || typeof floor === 'number' || !valueRange) {
+      return colorscaleName;
+    }
+    const scale = (plotlyScales[colorscaleName] ??
+      plotlyScales.Viridis) as ColorStops;
+    return floorColorscale(
+      scale,
+      valueRange,
+      floor.base,
+      floor.value,
+      contourColoring === 'fill' ? levels : null,
+    );
+  }, [floor, valueRange, colorscaleName, contourColoring, levels]);
+  // The floor must not stretch the colours: pin them to the range of values,
+  // from the floor itself when the floor is coloured (transparent)
+  const pinnedRange =
+    floor === null
+      ? colorRange
+      : typeof floor === 'number'
+        ? valueRange
+        : { min: floor.value, max: valueRange.max };
   // Plotly labels an isoline with the colorbar tick text at its level, so with
   // labels the ticks are the levels, labelled with the values themselves;
   // otherwise the labels would read log10 of the values.
@@ -330,7 +400,9 @@ export const Heatmap2D = ({
         ...(showContours && {
           autocontour: !levels,
           contours: {
-            coloring: contourColoring,
+            // Bands over a floor are drawn by the heatmap colouring, with a
+            // stepped colour scale
+            coloring: colouredFloor ? 'heatmap' : contourColoring,
             showlabels: contourLabels,
             ...(levels ?? {}),
           },
@@ -345,12 +417,12 @@ export const Heatmap2D = ({
           },
         }),
         // Values outside a fixed range take the colour of its ends
-        ...(colorRange && {
+        ...(pinnedRange && {
           zauto: false,
-          zmin: colorRange.min,
-          zmax: colorRange.max,
+          zmin: pinnedRange.min,
+          zmax: pinnedRange.max,
         }),
-        colorscale: preferences?.colorscale || 'Viridis',
+        colorscale,
         colorbar: {
           title: {
             text: logScale
@@ -375,7 +447,7 @@ export const Heatmap2D = ({
           '<extra></extra>',
         x,
         y,
-        z: shownZ,
+        z: drawnZ,
         // The values themselves, not a copy: only read for the hover
         ...(logScale && { customdata: z as unknown as Datum[][] }),
       } as Data,
@@ -386,11 +458,12 @@ export const Heatmap2D = ({
   }, [
     showContours,
     itemDataGrid?.geometries,
-    preferences?.colorscale,
+    colorscale,
+    colouredFloor,
     logScale,
     logTicks,
     levels,
-    colorRange,
+    pinnedRange,
     contourColoring,
     contourLabels,
     contourLineWidth,
@@ -399,7 +472,7 @@ export const Heatmap2D = ({
     x,
     y,
     z,
-    shownZ,
+    drawnZ,
   ]);
 
   return (

@@ -9,6 +9,10 @@ import {
   log10Matrix,
   logColorbarTicks,
   logDecadeLevels,
+  floorNonPositive,
+  colorAt,
+  floorColorscale,
+  zeroCrossingFloor,
 } from './heatmap';
 
 const levelCount = (levels: { start: number; end: number; size: number }) =>
@@ -277,5 +281,94 @@ describe('fixedColorRange', () => {
     expect(fixedColorRange('manual', full, false, 5, 5)).to.equal(null);
     expect(fixedColorRange('manual', full, false, 5, 1)).to.equal(null);
     expect(fixedColorRange('manual', null, false, 1)).to.equal(null);
+  });
+});
+
+describe('floorNonPositive', () => {
+  it('floors the cells <= 0 and keeps the others', () => {
+    const z = [
+      [100, 0, -5],
+      [null, 'x', 10],
+    ];
+    expect(floorNonPositive(z, log10Matrix(z), -9)).to.deep.equal([
+      [2, -9, -9],
+      [null, null, 1],
+    ]);
+  });
+});
+
+describe('colorAt', () => {
+  const scale: [number, string][] = [
+    [0, '#000000'],
+    [1, 'rgb(200, 100, 0)'],
+  ];
+  it('interpolates hex and rgb stops', () => {
+    expect(colorAt(scale, 0)).to.equal('rgb(0,0,0)');
+    expect(colorAt(scale, 0.5)).to.equal('rgb(100,50,0)');
+    expect(colorAt(scale, 2)).to.equal('rgb(200,100,0)');
+  });
+});
+
+describe('floorColorscale', () => {
+  const scale: [number, string][] = [
+    [0, 'rgb(0,0,0)'],
+    [1, 'rgb(100,100,100)'],
+  ];
+  const valid = (stops: [number, string][]) => {
+    expect(stops[0][0]).to.equal(0);
+    expect(stops[stops.length - 1][0]).to.equal(1);
+    stops.forEach(([p], i) => i && expect(p).to.be.at.least(stops[i - 1][0]));
+  };
+
+  it('is transparent from the floor to the lowest value', () => {
+    // floor -1, values 0..10: the scale spans 11
+    const stops = floorColorscale(scale, { min: 0, max: 10 }, 0, -1);
+    valid(stops);
+    expect(stops[0][1]).to.equal('rgba(0,0,0,0)');
+    expect(stops[1]).to.deep.equal([1 / 11, 'rgba(0,0,0,0)']);
+    expect(stops[2][0]).to.be.closeTo(1 / 11, 1e-6);
+    expect(stops[2][1]).to.equal('rgb(0,0,0)');
+    expect(stops[stops.length - 1][1]).to.equal('rgb(100,100,100)');
+  });
+
+  it('gives one flat colour per band between levels', () => {
+    // levels 2, 4, 6, 8: 5 bands, the colours at 0, 1/4, ... 1
+    const stops = floorColorscale(scale, { min: 0, max: 10 }, 0, -1, {
+      start: 2,
+      end: 8,
+      size: 2,
+    });
+    valid(stops);
+    const colours = stops.slice(2).map(([, c]) => c);
+    expect([...new Set(colours)]).to.deep.equal([
+      'rgb(0,0,0)',
+      'rgb(25,25,25)',
+      'rgb(50,50,50)',
+      'rgb(75,75,75)',
+      'rgb(100,100,100)',
+    ]);
+    // the step to the second band sits at level 2
+    const step = stops.findIndex(([, c]) => c === 'rgb(25,25,25)');
+    expect(stops[step][0]).to.be.closeTo(3 / 11, 1e-6);
+  });
+});
+
+describe('zeroCrossingFloor', () => {
+  it('reaches the threshold where the values reach zero', () => {
+    // 100 then -100: zero half way; log10 goes 2 -> floor, and must reach
+    // the threshold 0 half way, so the floor is -2
+    const z = [[100, -100, -100]];
+    const floored = zeroCrossingFloor(z, log10Matrix(z), 0, 5);
+    expect(floored[0][0]).to.equal(2);
+    expect(floored[0][1]).to.be.closeTo(-2, 1e-9);
+    // no positive neighbour: threshold - depth
+    expect(floored[0][2]).to.equal(-5);
+  });
+
+  it('keeps blanks that are not values <= 0', () => {
+    const z = [[10, null, 'x']];
+    expect(zeroCrossingFloor(z, log10Matrix(z), 0, 5)).to.deep.equal([
+      [1, null, null],
+    ]);
   });
 });
