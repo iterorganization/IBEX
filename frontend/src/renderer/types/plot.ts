@@ -1,3 +1,4 @@
+import type { PlotBackgroundSetting } from '../utils/plotTheme';
 import { Data } from 'plotly.js';
 import { Layout } from 'react-grid-layout';
 import { NodeInfoTypeEnum } from './nodes';
@@ -185,6 +186,8 @@ export interface BaseDataGridPlot {
   displayErrorBand: boolean;
   displayGrid: boolean;
   forceXyRatio: boolean;
+  /** What the plot is drawn on; unset takes the user's default background. */
+  plotBackground?: PlotBackgroundSetting;
   synchronizedGrids: synchronizedList;
   downsampled_method?: string;
   downsampled_size?: number;

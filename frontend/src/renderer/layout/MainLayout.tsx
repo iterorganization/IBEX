@@ -124,6 +124,7 @@ export function MainLayout() {
         displayErrorBand: dataGrid.displayErrorBand,
         displayGrid: dataGrid.displayGrid,
         forceXyRatio: dataGrid.forceXyRatio,
+        plotBackground: dataGrid.plotBackground,
         synchronizedGrids: dataGrid.synchronizedGrids,
         downsampled_method: dataGrid?.downsampled_method,
         downsampled_size: dataGrid?.downsampled_size,

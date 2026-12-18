@@ -206,6 +206,9 @@ export const Heatmap2D = ({
 
     return {
       autosize: true,
+      paper_bgcolor: axisLayout.paper_bgcolor,
+      plot_bgcolor: axisLayout.plot_bgcolor,
+      font: axisLayout.font,
       title: { text: itemDataGrid.title },
       height: height,
       width: layoutPlotWidth - 75,
@@ -236,6 +239,7 @@ export const Heatmap2D = ({
         ...userRelayout.axes.yaxis,
       },
       modebar: {
+        ...axisLayout.modebar,
         orientation: 'v',
       },
       legend: {

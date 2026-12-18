@@ -22,7 +22,7 @@ import classes from './SimplePlotly.module.css';
 import { countRedraw, countRender } from '../../utils/perf';
 import { getPlotConfig } from './plotConfig';
 import { NoDataForURI } from '../plot';
-import { usePlotLayout } from './hooks/usePlotLayout';
+import { usePlotLayout, usePlotTheme } from './hooks/usePlotLayout';
 import { IconLink } from '@tabler/icons-react';
 interface SimplePlotlyProps {
   itemDataGrid: DataGridPlot;
@@ -85,6 +85,7 @@ export const SimplePlotly = ({
   // memo instead of being assembled by a dozen effects that each produced a new
   // identity - and so a new redraw - on mount and on every change.
   const axisLayout = usePlotLayout({ itemDataGrid });
+  const theme = usePlotTheme(itemDataGrid);
   const [title, setTitle] = useState(itemDataGrid.title);
   // What the user did with the mode bar (zoom, pan, autorange). It cannot be
   // derived, and it is merged last so rebuilding the layout never undoes it.
@@ -129,7 +130,7 @@ export const SimplePlotly = ({
           | (Element & { __data__?: [{ trace?: { yaxis?: string } }] })
           | null;
         const isInY2 = entry?.__data__?.[0]?.trace?.yaxis === 'y2';
-        const newColor = isInY2 ? 'rgb(148, 103, 189)' : 'rgb(68, 68, 68)';
+        const newColor = isInY2 ? 'rgb(148, 103, 189)' : theme.font;
 
         if (el.style.fill !== newColor) {
           el.style.fill = newColor;
@@ -152,7 +153,7 @@ export const SimplePlotly = ({
 
     // cleanup
     return () => observer.disconnect();
-  }, [plotDiv]);
+  }, [plotDiv, theme.font]);
 
   /**
    * Persist an edited title on the grid. The layout picks the title up from the
@@ -226,7 +227,7 @@ export const SimplePlotly = ({
           font: {
             family: 'Courier New, monospace',
             size: 16,
-            color: '#7f7f7f',
+            color: theme.axisTitle,
           },
           text: XTitle,
         },
@@ -244,7 +245,7 @@ export const SimplePlotly = ({
           font: {
             family: 'Courier New, monospace',
             size: 16,
-            color: '#7f7f7f',
+            color: theme.axisTitle,
           },
           text: YTitle,
         },
@@ -282,6 +283,7 @@ export const SimplePlotly = ({
           }
         : {},
       modebar: {
+        ...axisLayout.modebar,
         orientation: 'v',
       },
       legend: {
@@ -290,7 +292,9 @@ export const SimplePlotly = ({
         orientation: 'v',
         traceorder: 'normal',
       },
-      plot_bgcolor: '#c7c7c7',
+      paper_bgcolor: axisLayout.paper_bgcolor,
+      plot_bgcolor: axisLayout.plot_bgcolor,
+      font: axisLayout.font,
       dragmode: 'zoom',
       ...userRelayout.layout,
     };
@@ -299,6 +303,7 @@ export const SimplePlotly = ({
     height,
     layoutPlotWidth,
     axisLayout,
+    theme,
     itemDataGrid.plot,
     itemDataGrid.xAxisData,
     itemDataGrid.yAxisData,
