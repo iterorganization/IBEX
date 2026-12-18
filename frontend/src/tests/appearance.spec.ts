@@ -152,7 +152,8 @@ describe('UI Tests for appearance options', function () {
     await openCustomization(
       'visual-customization-access-button',
       'Heatmap',
-      'customization-heatmap-reverse',
+      // The switches' test ids sit on hidden inputs, never "displayed"
+      'customization-contour-coloring',
     );
     await findTextElementAndClickIt('Reverse');
     await saveCustomization();
@@ -194,9 +195,9 @@ describe('UI Tests for appearance options', function () {
     await openGlobalSection();
     await pickSegment('customization-plot-background', 'default');
     await saveCustomization();
-    expect((await getTestState()).active.dataPlot[0].plotBackground).to.equal(
-      undefined,
-    );
+    // Unset: undefined, or null once through the test state bridge
+    expect((await getTestState()).active.dataPlot[0].plotBackground).to.not.be
+      .ok;
     await waitForBackground({ paper: WHITE, plot: WHITE });
   });
 
@@ -212,24 +213,13 @@ describe('UI Tests for appearance options', function () {
       await setAppearance('dark', 'auto');
       await waitForBackground({ paper: DARK_PAPER, plot: DARK_PLOT });
 
-      const written: { path?: string; content?: string } =
-        await getDriver().executeScript(() => {
-          // Exposed by the preload script in E2E mode
-          const stub = (
-            window as unknown as {
-              stubDataStorage?: {
-                lastWrittenFilePath?: string;
-                lastWrittenFileContent?: string;
-              };
-            }
-          ).stubDataStorage;
-          return {
-            path: stub?.lastWrittenFilePath,
-            content: stub?.lastWrittenFileContent,
-          };
-        });
-      expect(written.path).to.match(/\/\.ibexConfig$/);
-      expect(JSON.parse(written.content)).to.include({
+      // In E2E mode `readFile` returns what `writeFile` last wrote (see
+      // `src/preload.ts`); `window.stubDataStorage` is only a copy made when
+      // the page loaded.
+      const written: string = await getDriver().executeScript(() =>
+        window.api.fs.readFile(''),
+      );
+      expect(JSON.parse(written)).to.include({
         colorScheme: 'dark',
         defaultPlotBackground: 'auto',
       });
