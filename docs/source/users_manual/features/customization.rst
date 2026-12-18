@@ -113,10 +113,19 @@ With **Apply to all plots** checked, the settings below are applied to all the 2
 
 - **Colorscale** of the heatmap.
 - **Log scale**: colours the values on a logarithmic scale. When the values span at least two powers of ten, the colorbar is labelled with the values at each power of ten; otherwise it shows log10 of the values. Hovering always shows the values themselves. Values of zero or below have no logarithm and are left blank.
+- **Color range**: what the colours span.
+
+  - *Slice* (default): the minimum and maximum of the displayed slice. Colours and isolines rescale whenever a coordinate slider moves.
+  - *All slices*: the minimum and maximum over every position of the sliders (e.g. the whole time range). Colours and isolines keep their values while sliding,
+    so an isoline follows the same value over time.
+  - *Manual*: the **Min** and **Max** typed, in the units of the data. An empty bound, or on a log scale a bound of zero or below, uses the range of all slices.
+
+  With *All slices* or *Manual*, values outside the range take the colour of its ends.
 - **Isolines**: *None* (default) draws a plain heatmap. *Lines* draws coloured isolines only, *Fill* fills the bands between them, and *Heatmap* draws them over a smoothed heatmap. When isolines are shown:
 
-  - **Number of isolines**: exactly this many isolines, evenly spaced between the minimum and maximum of the displayed slice
-    (they follow the slice when a coordinate slider moves). Leave it empty to let the plot choose its levels automatically.
+  - **Number of isolines**: exactly this many isolines, evenly spaced over the **Color range**: between the minimum and maximum of
+    the displayed slice by default, or fixed across slices. Leave it empty to let the plot choose its levels automatically, also within
+    the color range.
     On a log scale the isolines are evenly spaced in log10 of the values. With labels shown and no number given, there is one isoline per power of ten.
   - **Line width** of the isolines.
   - **Show isoline labels**: writes the value of each isoline on it. On a log scale the colorbar is then ticked at the isolines, with the same values as their labels.

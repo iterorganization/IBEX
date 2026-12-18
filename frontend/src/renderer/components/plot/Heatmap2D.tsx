@@ -1,6 +1,8 @@
 import Plot from 'react-plotly.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Data, Layout } from 'plotly.js';
+// Plotly's named colour scales, as plain data
+import { scales as plotlyScales } from 'plotly.js/src/components/colorscale/scales';
 import {
   Axis,
   Configuration,
@@ -14,7 +16,13 @@ import { VerticalSlider } from '../verticalSlider';
 import {
   compareByAxeIndex,
   contourLevels,
+  finiteRange,
+  fixedColorRange,
+  floorColorscale,
+  floorNonPositive,
+  zeroCrossingFloor,
   levelTicks,
+  payloadRange,
   log10Matrix,
   logColorbarTicks,
   logDecadeLevels,
@@ -26,6 +34,7 @@ import {
   normalizeIndices,
   swapAxis,
   UserRelayout,
+  ColorStops,
 } from '../../utils';
 import classes from './Heatmap2D.module.css';
 import { useIbexStore } from '../../stores';
@@ -260,31 +269,121 @@ export const Heatmap2D = ({
   const contourLabels = preferences?.contourLabels ?? false;
   const contourLineWidth = preferences?.contourLineWidth;
   const showContours = contourColoring !== 'none';
+  const colorRangeMode = preferences?.colorRange ?? 'slice';
+  const colorMin = preferences?.colorMin;
+  const colorMax = preferences?.colorMax;
 
   // On a log scale the colours (and isolines) follow log10 of the values; the
   // hover still reads the values themselves, from `customdata`.
   const shownZ = useMemo(() => (logScale ? log10Matrix(z) : z), [z, logScale]);
+  // The range of every slice of the payload. It depends on the payload, not on
+  // the cursor, so moving a slider never recomputes it; and it is not computed
+  // at all while the colours follow the slice shown.
+  const fullRange = useMemo(
+    () =>
+      colorRangeMode === 'slice'
+        ? null
+        : payloadRange(selectedPlot?.yData, logScale),
+    [colorRangeMode, selectedPlot?.yData, logScale],
+  );
+  // A range fixed across slices (in the units coloured), so that the colours
+  // and the isolines keep their values while sliding; null follows the slice.
+  const colorRange = useMemo(
+    () =>
+      fixedColorRange(colorRangeMode, fullRange, logScale, colorMin, colorMax),
+    [colorRangeMode, fullRange, logScale, colorMin, colorMax],
+  );
+  // What the colours span: the fixed range, or the slice the sliders show
+  const valueRange = useMemo(
+    () => colorRange ?? finiteRange(shownZ),
+    [colorRange, shownZ],
+  );
+  // Isolines on a log scale: the cells without a logarithm (<= 0) get a floor
+  // instead of blanks. Plotly would interpolate blanks on every redraw (about
+  // 75 ms per slider step here), draw spurious short isolines along their
+  // edge, and clip the whole trace around them, isolines included.
+  // - Lines alone: a floor well below every level.
+  // - Fill and heatmap: a floor just below the lowest value, drawn through
+  //   Plotly's heatmap colouring with a colour scale transparent at the floor
+  //   (`floorColorscale`), so that those cells stay blank.
+  const floorBlank = logScale && showContours;
+  const colouredFloor = floorBlank && contourColoring !== 'lines';
+  const floor = useMemo(() => {
+    if (!floorBlank || !valueRange) return null;
+    if (!colouredFloor) {
+      return valueRange.min - (valueRange.max - valueRange.min || 1);
+    }
+    // Below a manual range the slice may hold lower values, still drawn
+    const base = Math.min(
+      valueRange.min,
+      colorRange ? (finiteRange(shownZ)?.min ?? valueRange.min) : Infinity,
+    );
+    return { base, value: base - 1e-3 * (valueRange.max - base || 1) };
+  }, [floorBlank, colouredFloor, valueRange, colorRange, shownZ]);
+  const drawnZ = useMemo(() => {
+    if (floor === null) return shownZ;
+    const logZ = shownZ as (number | null)[][];
+    if (typeof floor === 'number') return floorNonPositive(z, logZ, floor);
+    // Coloured: blank beyond the line where the values reach zero
+    return zeroCrossingFloor(
+      z,
+      logZ,
+      floor.base,
+      valueRange.max - floor.base || 1,
+    );
+  }, [floor, shownZ, z, valueRange]);
   // Isoline labels on a log scale are written from the colorbar ticks (see
   // `logTicks`), which needs levels known here: Plotly's automatic ones are not.
   const logLabels = logScale && showContours && contourLabels;
-  // Explicit levels so that N isolines means exactly N, on whichever slice the
-  // sliders show; null keeps Plotly's automatic levels.
+  // Explicit levels so that N isolines means exactly N, spread over the range
+  // coloured; null keeps Plotly's automatic levels, which follow zmin/zmax when
+  // the range is fixed. Bands filled over a floor need them too.
   const levels = useMemo(() => {
     if (!showContours) return null;
-    if (contourCount) return contourLevels(shownZ, contourCount);
-    if (logLabels) {
-      return logDecadeLevels(shownZ) ?? contourLevels(shownZ, 10);
+    if (contourCount) return contourLevels(valueRange, contourCount);
+    if (logLabels || (colouredFloor && contourColoring === 'fill')) {
+      return logDecadeLevels(valueRange) ?? contourLevels(valueRange, 10);
     }
     return null;
-  }, [showContours, shownZ, contourCount, logLabels]);
+  }, [
+    showContours,
+    valueRange,
+    contourCount,
+    logLabels,
+    colouredFloor,
+    contourColoring,
+  ]);
+  const colorscaleName = preferences?.colorscale || 'Viridis';
+  const colorscale = useMemo(() => {
+    if (!floor || typeof floor === 'number' || !valueRange) {
+      return colorscaleName;
+    }
+    const scale = (plotlyScales[colorscaleName] ??
+      plotlyScales.Viridis) as ColorStops;
+    return floorColorscale(
+      scale,
+      valueRange,
+      floor.base,
+      floor.value,
+      contourColoring === 'fill' ? levels : null,
+    );
+  }, [floor, valueRange, colorscaleName, contourColoring, levels]);
+  // The floor must not stretch the colours: pin them to the range of values,
+  // from the floor itself when the floor is coloured (transparent)
+  const pinnedRange =
+    floor === null
+      ? colorRange
+      : typeof floor === 'number'
+        ? valueRange
+        : { min: floor.value, max: valueRange.max };
   // Plotly labels an isoline with the colorbar tick text at its level, so with
   // labels the ticks are the levels, labelled with the values themselves;
   // otherwise the labels would read log10 of the values.
   const logTicks = useMemo(() => {
     if (!logScale) return null;
     if (logLabels && levels) return levelTicks(levels);
-    return logColorbarTicks(shownZ);
-  }, [logScale, logLabels, levels, shownZ]);
+    return logColorbarTicks(valueRange);
+  }, [logScale, logLabels, levels, valueRange]);
 
   /**
    * Plotly compares `data` by reference, so this array must keep its identity
@@ -301,15 +400,29 @@ export const Heatmap2D = ({
         ...(showContours && {
           autocontour: !levels,
           contours: {
-            coloring: contourColoring,
+            // Bands over a floor are drawn by the heatmap colouring, with a
+            // stepped colour scale
+            coloring: colouredFloor ? 'heatmap' : contourColoring,
             showlabels: contourLabels,
             ...(levels ?? {}),
           },
-          ...(contourLineWidth !== undefined && {
-            line: { width: contourLineWidth },
-          }),
+          line: {
+            // Plotly smooths isolines into Bezier curves by default; placing
+            // the labels then measures those curves (getPointAtLength) and
+            // made each slider step about 200 ms slower. Straight segments
+            // follow the data exactly and look the same at a few pixels per
+            // cell.
+            smoothing: 0,
+            ...(contourLineWidth !== undefined && { width: contourLineWidth }),
+          },
         }),
-        colorscale: preferences?.colorscale || 'Viridis',
+        // Values outside a fixed range take the colour of its ends
+        ...(pinnedRange && {
+          zauto: false,
+          zmin: pinnedRange.min,
+          zmax: pinnedRange.max,
+        }),
+        colorscale,
         colorbar: {
           title: {
             text: logScale
@@ -334,7 +447,7 @@ export const Heatmap2D = ({
           '<extra></extra>',
         x,
         y,
-        z: shownZ,
+        z: drawnZ,
         // The values themselves, not a copy: only read for the hover
         ...(logScale && { customdata: z as unknown as Datum[][] }),
       } as Data,
@@ -345,10 +458,12 @@ export const Heatmap2D = ({
   }, [
     showContours,
     itemDataGrid?.geometries,
-    preferences?.colorscale,
+    colorscale,
+    colouredFloor,
     logScale,
     logTicks,
     levels,
+    pinnedRange,
     contourColoring,
     contourLabels,
     contourLineWidth,
@@ -357,7 +472,7 @@ export const Heatmap2D = ({
     x,
     y,
     z,
-    shownZ,
+    drawnZ,
   ]);
 
   return (
@@ -430,36 +545,34 @@ export const Heatmap2D = ({
                 align="flex-end"
                 pos="relative"
               >
-                {structuredClone(itemDataGrid.coordinates)
-                  .sort(compareByAxeIndex)
-                  .map(
-                    (item: Coordinates, valueIndex: number) =>
-                      item.axeIndex !== 0 &&
-                      item.axeIndex !== 1 && ( // Don't return slider linked to x & y
-                        <VerticalSlider
-                          key={`heatmap_slider_${valueIndex}`}
-                          name={item.name}
-                          valueIndex={item.valueIndex || 0}
-                          data={getArrayValueFromDependance(
-                            itemDataGrid.coordinates,
-                            item.axeIndex,
-                          )}
-                          getValue={(valueIndex) =>
-                            handleUpdateCoordinate(item, valueIndex)
-                          }
-                          maxWidth={
-                            itemDataGrid.coordinates.length &&
-                            itemDataGrid.coordinates.length > coordsUsedInAxes
-                              ? 100 /
-                                (itemDataGrid.coordinates.length -
-                                  coordsUsedInAxes)
-                              : 100
-                          }
-                          height={height - 80 - SELECT_AXIS_HEIGHT}
-                          disabled={!isEditing}
-                        />
-                      ),
-                  )}
+                {[...itemDataGrid.coordinates].sort(compareByAxeIndex).map(
+                  (item: Coordinates, valueIndex: number) =>
+                    item.axeIndex !== 0 &&
+                    item.axeIndex !== 1 && ( // Don't return slider linked to x & y
+                      <VerticalSlider
+                        key={`heatmap_slider_${valueIndex}`}
+                        name={item.name}
+                        valueIndex={item.valueIndex || 0}
+                        data={getArrayValueFromDependance(
+                          itemDataGrid.coordinates,
+                          item.axeIndex,
+                        )}
+                        getValue={(valueIndex) =>
+                          handleUpdateCoordinate(item, valueIndex)
+                        }
+                        maxWidth={
+                          itemDataGrid.coordinates.length &&
+                          itemDataGrid.coordinates.length > coordsUsedInAxes
+                            ? 100 /
+                              (itemDataGrid.coordinates.length -
+                                coordsUsedInAxes)
+                            : 100
+                        }
+                        height={height - 80 - SELECT_AXIS_HEIGHT}
+                        disabled={!isEditing}
+                      />
+                    ),
+                )}
                 {itemDataGrid.synchronizedGrids.list.length && (
                   <div
                     style={{

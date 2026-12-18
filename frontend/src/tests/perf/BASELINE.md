@@ -761,3 +761,33 @@ next range applied in the panel found no base to cut from and cut the already
 windowed array with absolute bounds. The panel now pins every key its copy
 references, and a pin keeps its whole family alive rather than the one key, as
 a reachable key already did.
+
+## Slider steps on a 2-D heatmap with isolines (2026-12-16)
+
+Stepping the time slider of a 2-D plot redrew the slice it moved to and did
+nothing else, as the counts above show, but each step was slow on real data:
+`profiles_2d/psi` of `imas:hdf5?path=/work/imas/shared/imasdb/ITER/3/134173/106`
+(720 slices of 65 × 129), timed from the key press to Plotly's `afterplot` and
+the next paint, median of 12 steps, development build. Two causes showed up in
+a CPU profile of the steps:
+
+- The slider column of `Heatmap2D` and `SimplePlotly` deep-copied every
+  coordinate, its data included, on each render only to sort them
+  (`structuredClone(itemDataGrid.coordinates).sort(...)`). It is a shallow copy
+  now: the sliders only read them.
+- Plotly smooths isolines into Bézier curves by default, and places each label
+  by measuring those curves (`getPointAtLength`, about 200 ms a step). Contours
+  are drawn unsmoothed (`line.smoothing: 0`); at a few pixels per cell they look
+  the same.
+
+| Psi, time slider step         | before | after  |
+| ----------------------------- | ------ | ------ |
+| heatmap                       | 165 ms | 91 ms  |
+| 13 isolines                   | 166 ms | 82 ms  |
+| 13 isolines, labels           | 253 ms | 110 ms |
+| 13 isolines, log scale        | 243 ms | 166 ms |
+| 13 isolines, log scale+labels | 473 ms | 206 ms |
+
+Left on a log scale: Plotly's contour fills the blank (≤ 0) cells by
+interpolation (`findEmpties`, `iterateInterp2d`), about 75 ms a step.
+Request, redraw and render counts are unchanged.

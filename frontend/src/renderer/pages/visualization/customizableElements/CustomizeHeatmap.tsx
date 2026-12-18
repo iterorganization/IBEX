@@ -9,6 +9,7 @@ import {
   Text,
 } from '@mantine/core';
 import {
+  ColorRangeMode,
   ContourColoring,
   CustomPreferences,
   DataGridPlot,
@@ -35,6 +36,7 @@ export const CustomizeHeatmap = ({
   const preferences = selectedPlot?.customPreferences;
   const coloring: ContourColoring = preferences?.contourColoring ?? 'none';
   const showContours = coloring !== 'none';
+  const rangeMode: ColorRangeMode = preferences?.colorRange ?? 'slice';
 
   const updatePreferences = (changes: Partial<CustomPreferences>) => {
     // New trace objects for the traces that change, and nothing deeper: the
@@ -97,6 +99,60 @@ export const CustomizeHeatmap = ({
           Values of zero or below have no logarithm and are left blank.
         </Text>
       )}
+      <Stack gap="xs">
+        <Text fw={500} size="sm">
+          Color range
+        </Text>
+        <SegmentedControl
+          data-testid="customization-color-range"
+          data={[
+            { label: 'Slice', value: 'slice' },
+            { label: 'All slices', value: 'all' },
+            { label: 'Manual', value: 'manual' },
+          ]}
+          value={rangeMode}
+          onChange={(value) =>
+            updatePreferences({ colorRange: value as ColorRangeMode })
+          }
+          maw={340}
+        />
+        <Text size="xs" c="dimmed" mt={-4}>
+          {rangeMode === 'slice'
+            ? 'Colors and isolines rescale to each slice the sliders show.'
+            : 'Colors and isolines keep their values while sliding; values ' +
+              'outside the range take the color of its ends.'}
+        </Text>
+        <Group align="flex-end">
+          {(
+            [
+              ['Min', 'colorMin', 'customization-color-min'],
+              ['Max', 'colorMax', 'customization-color-max'],
+            ] as const
+          ).map(([label, key, testId]) => (
+            <NumberInput
+              key={key}
+              label={label}
+              placeholder="All slices"
+              data-testid={testId}
+              disabled={rangeMode !== 'manual'}
+              value={preferences?.[key] ?? ''}
+              onChange={(value) =>
+                updatePreferences({
+                  [key]: typeof value === 'number' ? value : undefined,
+                })
+              }
+              maw={160}
+            />
+          ))}
+        </Group>
+        {rangeMode === 'manual' && (
+          <Text size="xs" c="dimmed" mt={-4}>
+            {preferences?.logScale
+              ? 'Empty bounds, and bounds of zero or below, use the range of all slices.'
+              : 'Empty bounds use the range of all slices.'}
+          </Text>
+        )}
+      </Stack>
       <Stack gap="xs">
         <Text fw={500} size="sm">
           Isolines
