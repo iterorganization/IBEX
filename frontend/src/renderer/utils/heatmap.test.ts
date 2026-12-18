@@ -1,3 +1,7 @@
+// ts-node reads only the files a test imports, so the ambient typing of
+// Plotly's colour scales is pulled in here.
+// eslint-disable-next-line @typescript-eslint/triple-slash-reference
+/// <reference path="../types/plotly-scales.d.ts" />
 import { expect } from 'chai';
 import {
   contourLevels,
@@ -13,7 +17,10 @@ import {
   colorAt,
   floorColorscale,
   zeroCrossingFloor,
+  reverseColorscale,
+  COLORSCALE_GROUPS,
 } from './heatmap';
+import { scales as plotlyScales } from 'plotly.js/src/components/colorscale/scales';
 
 const levelCount = (levels: { start: number; end: number; size: number }) =>
   Math.round((levels.end - levels.start) / levels.size) + 1;
@@ -370,5 +377,45 @@ describe('zeroCrossingFloor', () => {
     expect(zeroCrossingFloor(z, log10Matrix(z), 0, 5)).to.deep.equal([
       [1, null, null],
     ]);
+  });
+});
+
+describe('reverseColorscale', () => {
+  it('moves the colour at t to 1 - t, stops still ascending', () => {
+    const scale: [number, string][] = [
+      [0, '#000000'],
+      [0.25, '#ff0000'],
+      [1, '#ffffff'],
+    ];
+    expect(reverseColorscale(scale)).to.deep.equal([
+      [0, '#ffffff'],
+      [0.75, '#ff0000'],
+      [1, '#000000'],
+    ]);
+  });
+
+  it('reads the same colours the other way', () => {
+    const scale = plotlyScales.Viridis;
+    const reversed = reverseColorscale(scale);
+    for (const t of [0, 0.1, 0.37, 0.5, 0.9, 1]) {
+      expect(colorAt(reversed, t)).to.equal(colorAt(scale, 1 - t));
+    }
+  });
+
+  it('leaves the scale given untouched', () => {
+    const scale: [number, string][] = [
+      [0, '#000000'],
+      [1, '#ffffff'],
+    ];
+    reverseColorscale(scale);
+    expect(scale[0]).to.deep.equal([0, '#000000']);
+  });
+});
+
+describe('COLORSCALE_GROUPS', () => {
+  it('offers only scales Plotly knows, each once', () => {
+    const names = COLORSCALE_GROUPS.flatMap((g) => g.items);
+    expect(new Set(names).size).to.equal(names.length);
+    for (const name of names) expect(plotlyScales).to.have.property(name);
   });
 });

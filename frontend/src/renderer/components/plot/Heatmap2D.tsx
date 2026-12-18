@@ -19,6 +19,7 @@ import {
   finiteRange,
   fixedColorRange,
   floorColorscale,
+  reverseColorscale,
   floorNonPositive,
   zeroCrossingFloor,
   levelTicks,
@@ -354,12 +355,19 @@ export const Heatmap2D = ({
     contourColoring,
   ]);
   const colorscaleName = preferences?.colorscale || 'Viridis';
+  const reverseScale = preferences?.reverseColorscale ?? false;
+  // Always explicit stops, so that a reversed scale is drawn the same way with
+  // or without a floor (Plotly's own `reversescale` would not reach the stops
+  // built by `floorColorscale`).
+  const scale = useMemo(() => {
+    const named = (plotlyScales[colorscaleName] ??
+      plotlyScales.Viridis) as ColorStops;
+    return reverseScale ? reverseColorscale(named) : named;
+  }, [colorscaleName, reverseScale]);
   const colorscale = useMemo(() => {
     if (!floor || typeof floor === 'number' || !valueRange) {
-      return colorscaleName;
+      return scale;
     }
-    const scale = (plotlyScales[colorscaleName] ??
-      plotlyScales.Viridis) as ColorStops;
     return floorColorscale(
       scale,
       valueRange,
@@ -367,7 +375,7 @@ export const Heatmap2D = ({
       floor.value,
       contourColoring === 'fill' ? levels : null,
     );
-  }, [floor, valueRange, colorscaleName, contourColoring, levels]);
+  }, [floor, valueRange, scale, contourColoring, levels]);
   // The floor must not stretch the colours: pin them to the range of values,
   // from the floor itself when the floor is coloured (transparent)
   const pinnedRange =

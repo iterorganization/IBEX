@@ -232,6 +232,38 @@ export function floorNonPositive(
 /** A Plotly colour scale: [position in 0..1, CSS colour] stops. */
 export type ColorStops = [number, string][];
 
+/**
+ * The Plotly colour scales offered for 2-D plots, grouped as the Select shows
+ * them. Some sequential ones (Greys, Blues, Reds, ...) run dark to light as
+ * Plotly defines them; "Reverse" flips any of them.
+ */
+export const COLORSCALE_GROUPS: { group: string; items: string[] }[] = [
+  {
+    group: 'Sequential',
+    items: [
+      'Viridis',
+      'Cividis',
+      'Greys',
+      'Blues',
+      'Greens',
+      'Reds',
+      'YlGnBu',
+      'YlOrRd',
+      'Hot',
+      'Blackbody',
+      'Electric',
+      'Earth',
+    ],
+  },
+  { group: 'Diverging', items: ['RdBu', 'Bluered', 'Picnic', 'Portland'] },
+  { group: 'Rainbow', items: ['Jet', 'Rainbow'] },
+];
+
+/** A colour scale run the other way: the colour at t moves to 1 - t. */
+export function reverseColorscale(scale: ColorStops): ColorStops {
+  return scale.map(([p, c]) => [1 - p, c] as [number, string]).reverse();
+}
+
 const TRANSPARENT = 'rgba(0,0,0,0)';
 // Width of a hard step between two stops of a colour scale
 const STEP = 1e-9;

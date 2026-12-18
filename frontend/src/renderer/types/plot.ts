@@ -151,6 +151,8 @@ export type ColorRangeMode = 'slice' | 'all' | 'manual';
 
 export type CustomPreferences = {
   colorscale?: string;
+  /** Run the colour scale the other way (high values take its first colour). */
+  reverseColorscale?: boolean;
   /** Colour the values on a log10 scale; values <= 0 are left blank. */
   logScale?: boolean;
   /** Unset is 'none': a plain heatmap without isolines. */
