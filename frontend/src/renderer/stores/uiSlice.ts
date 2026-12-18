@@ -5,6 +5,7 @@ import {
   TreeViewState,
   UiState,
 } from 'src/renderer/types';
+import { DEFAULT_APPEARANCE } from '../utils/plotTheme';
 
 /**
  * Drops the ui ids that no longer name a grid of the active configuration.
@@ -49,6 +50,16 @@ export const uiSlice: StateCreator<ibexState, [], [], UiState> = (set) => ({
   metadataGridId: null,
   customizing: null,
   treeView: {},
+  appearance: DEFAULT_APPEARANCE,
+
+  setAppearance: (appearance) =>
+    set((state) =>
+      state.appearance.colorScheme === appearance.colorScheme &&
+      state.appearance.defaultPlotBackground ===
+        appearance.defaultPlotBackground
+        ? state
+        : { ...state, appearance },
+    ),
 
   setEditingGrid: (id) =>
     set((state) =>

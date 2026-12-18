@@ -1,4 +1,5 @@
 import { CustomizedGrid } from '..';
+import type { Appearance } from '../../utils/plotTheme';
 
 /**
  * Transient state: what the session is doing, as opposed to what the
@@ -33,6 +34,13 @@ export interface UiState {
    */
   treeView: Record<string, TreeViewState>;
 
+  /**
+   * The colour scheme and default plot background chosen in Preferences. Read
+   * from `~/.ibexConfig` at start-up and written back there, never to a
+   * configuration.
+   */
+  appearance: Appearance;
+
   setEditingGrid?: (id: string | null) => void;
   setMetadataGrid?: (id: string | null) => void;
   setCustomizing?: (customizing: CustomizedGrid | null) => void;
@@ -49,6 +57,7 @@ export interface UiState {
     nodeValues: string[],
   ) => void;
   setOpenUris?: (configuration: string, uris: string[]) => void;
+  setAppearance?: (appearance: Appearance) => void;
 }
 
 export interface TreeViewState {

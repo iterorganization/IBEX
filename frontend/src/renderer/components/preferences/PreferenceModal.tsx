@@ -41,11 +41,16 @@ export function PreferenceModal({
           direction="row"
           wrap="wrap"
         >
-          <Button variant="outline" onClick={() => onClose()}>
+          <Button
+            variant="outline"
+            onClick={() => onClose()}
+            data-testid="preference-modal-cancel"
+          >
             Cancel
           </Button>
           <Button
             variant="filled"
+            data-testid="preference-modal-save"
             onClick={() => {
               handleSavePreferences();
             }}

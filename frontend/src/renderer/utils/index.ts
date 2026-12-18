@@ -17,3 +17,4 @@ export * from './testState';
 export * from './configurationName';
 export * from './heatmap';
 export * from './startup';
+export * from './plotTheme';

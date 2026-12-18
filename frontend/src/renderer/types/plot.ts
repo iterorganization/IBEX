@@ -1,3 +1,4 @@
+import type { PlotBackgroundSetting } from '../utils/plotTheme';
 import { Data } from 'plotly.js';
 import { Layout } from 'react-grid-layout';
 import { NodeInfoTypeEnum } from './nodes';
@@ -151,6 +152,8 @@ export type ColorRangeMode = 'slice' | 'all' | 'manual';
 
 export type CustomPreferences = {
   colorscale?: string;
+  /** Run the colour scale the other way (high values take its first colour). */
+  reverseColorscale?: boolean;
   /** Colour the values on a log10 scale; values <= 0 are left blank. */
   logScale?: boolean;
   /** Unset is 'none': a plain heatmap without isolines. */
@@ -183,6 +186,8 @@ export interface BaseDataGridPlot {
   displayErrorBand: boolean;
   displayGrid: boolean;
   forceXyRatio: boolean;
+  /** What the plot is drawn on; unset takes the user's default background. */
+  plotBackground?: PlotBackgroundSetting;
   synchronizedGrids: synchronizedList;
   downsampled_method?: string;
   downsampled_size?: number;

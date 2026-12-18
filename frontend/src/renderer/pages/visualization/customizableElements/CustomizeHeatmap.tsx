@@ -15,6 +15,7 @@ import {
   DataGridPlot,
   DataPlotly,
 } from '../../../types';
+import { COLORSCALE_GROUPS } from '../../../utils/heatmap';
 
 interface CustomizeHeatmapProps {
   customizedDataGrid: DataGridPlot;
@@ -79,10 +80,21 @@ export const CustomizeHeatmap = ({
           label="Colorscale"
           description="Customize the colorscale"
           placeholder="Customize the colorscale"
-          data={['Viridis', 'Cividis', 'RdBu', 'YlGnBu', 'YlOrRd']}
+          data={COLORSCALE_GROUPS}
           value={preferences?.colorscale || 'Viridis'}
           onChange={(value) => updatePreferences({ colorscale: value })}
           maw={200}
+        />
+        <Switch
+          mb={8}
+          label="Reverse"
+          data-testid="customization-heatmap-reverse"
+          checked={preferences?.reverseColorscale ?? false}
+          onChange={(event) =>
+            updatePreferences({
+              reverseColorscale: event.currentTarget.checked,
+            })
+          }
         />
         <Switch
           mb={8}

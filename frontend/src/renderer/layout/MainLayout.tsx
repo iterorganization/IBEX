@@ -20,6 +20,7 @@ import {
   Header,
 } from '../components';
 import { PreferenceModal } from '../components/preferences/PreferenceModal';
+import { AppearanceModal } from '../components/preferences/AppearanceModal';
 import {
   updateIbexConfig,
   formatConfigBeforeLoadingURIs,
@@ -75,6 +76,10 @@ export function MainLayout() {
     isTemplateModalOpen,
     { open: openTemplateCreateModal, close: closeTemplateModal },
   ] = useDisclosure(false);
+  const [
+    isAppearanceModalOpen,
+    { open: openAppearanceModal, close: closeAppearanceModal },
+  ] = useDisclosure(false);
 
   // Used in useEffect to load configuration once in dev mode
   interface InitWindow extends Window {
@@ -124,6 +129,7 @@ export function MainLayout() {
         displayErrorBand: dataGrid.displayErrorBand,
         displayGrid: dataGrid.displayGrid,
         forceXyRatio: dataGrid.forceXyRatio,
+        plotBackground: dataGrid.plotBackground,
         synchronizedGrids: dataGrid.synchronizedGrids,
         downsampled_method: dataGrid?.downsampled_method,
         downsampled_size: dataGrid?.downsampled_size,
@@ -405,10 +411,10 @@ export function MainLayout() {
           message: `The default configuration is no longer in path '${userPreferences.defaultConfigPath}'.`,
           color: 'yellow',
         });
-        updateIbexConfig(
-          userPreferences.defaultConfigPath,
-          userPreferences.templateFolders,
-        );
+        updateIbexConfig({
+          defaultConfigPath: userPreferences.defaultConfigPath,
+          templateFolders: userPreferences.templateFolders,
+        });
       }
     };
 
@@ -472,6 +478,7 @@ export function MainLayout() {
           handleSelectConfiguration={handleSelectConfiguration}
           handleAddTree={openAddTreeModal}
           handleOpenTemplateFolders={openTemplateCreateModal}
+          handleOpenAppearance={openAppearanceModal}
           defaultConfigPath={defaultConfigPath}
           setDefaultConfigPath={setDefaultConfigPath}
         />
@@ -520,6 +527,11 @@ export function MainLayout() {
           handleSavePreferences={() => {
             setIsSavingTemplatePreferences(true);
           }}
+        />
+
+        <AppearanceModal
+          isOpen={isAppearanceModalOpen}
+          onClose={closeAppearanceModal}
         />
 
         <VisualizationURIModal

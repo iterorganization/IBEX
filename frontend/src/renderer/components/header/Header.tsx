@@ -27,12 +27,7 @@ import {
 } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { LaunchDirectoryMenu } from '../launchDirectory';
-import {
-  updateIbexConfig,
-  fetchInfoVersion,
-  readIbexConfig,
-  useIsBusy,
-} from '../../utils';
+import { updateIbexConfig, fetchInfoVersion, useIsBusy } from '../../utils';
 
 /**
  * Spins while the app is waiting on something - a request, a configuration
@@ -62,6 +57,7 @@ interface HeaderProps {
   handleSelectConfiguration: (value: string) => void;
   handleAddTree: () => void;
   handleOpenTemplateFolders: () => void;
+  handleOpenAppearance: () => void;
   defaultConfigPath: string;
   setDefaultConfigPath: (value: string) => void;
 }
@@ -78,6 +74,7 @@ export const Header = ({
   handleSelectConfiguration,
   handleAddTree,
   handleOpenTemplateFolders,
+  handleOpenAppearance,
   defaultConfigPath,
   setDefaultConfigPath,
 }: HeaderProps) => {
@@ -182,6 +179,12 @@ export const Header = ({
         >
           Template folders…
         </Menu.Item>
+        <Menu.Item
+          onClick={handleOpenAppearance}
+          data-testid="header-app-menu-appearance"
+        >
+          Appearance…
+        </Menu.Item>
         <Menu.Divider />
         <Menu.Item onClick={() => window.api.openHelpLink('docs')}>
           Documentation
@@ -221,8 +224,7 @@ export const Header = ({
 
   const updateDefaultConfiguration = async () => {
     const path = defaultConfigPath === active?.path ? '' : (active?.path ?? '');
-    const userPreferences = await readIbexConfig();
-    updateIbexConfig(path, userPreferences?.templateFolders);
+    updateIbexConfig({ defaultConfigPath: path });
     setDefaultConfigPath(path);
   };
 

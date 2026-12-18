@@ -19,6 +19,7 @@ import {
   finiteRange,
   fixedColorRange,
   floorColorscale,
+  reverseColorscale,
   floorNonPositive,
   zeroCrossingFloor,
   levelTicks,
@@ -42,7 +43,8 @@ import { countRedraw, countRender } from '../../utils/perf';
 import { axisVector, slabMatrix } from '../../derive/vectors';
 import { getPlotConfig } from './plotConfig';
 import { NoDataForURI } from '.';
-import { usePlotLayout } from './hooks/usePlotLayout';
+import { usePlotLayout, usePlotTheme } from './hooks/usePlotLayout';
+import { themedGeometries } from '../../utils/plotTheme';
 import { IconLink } from '@tabler/icons-react';
 
 interface Heatmap2DProps {
@@ -110,6 +112,7 @@ export const Heatmap2D = ({
   // Axis types and grid display, derived rather than pushed into the layout by
   // effects: Plotly compares `layout` by reference, so every push was a redraw.
   const axisLayout = usePlotLayout({ itemDataGrid });
+  const theme = usePlotTheme(itemDataGrid);
   // What the user changed with the mode bar (zoom, pan, autorange); merged last
   // so rebuilding the layout never discards it.
   const [userRelayout, setUserRelayout] =
@@ -205,6 +208,9 @@ export const Heatmap2D = ({
 
     return {
       autosize: true,
+      paper_bgcolor: axisLayout.paper_bgcolor,
+      plot_bgcolor: axisLayout.plot_bgcolor,
+      font: axisLayout.font,
       title: { text: itemDataGrid.title },
       height: height,
       width: layoutPlotWidth - 75,
@@ -235,6 +241,7 @@ export const Heatmap2D = ({
         ...userRelayout.axes.yaxis,
       },
       modebar: {
+        ...axisLayout.modebar,
         orientation: 'v',
       },
       legend: {
@@ -354,12 +361,19 @@ export const Heatmap2D = ({
     contourColoring,
   ]);
   const colorscaleName = preferences?.colorscale || 'Viridis';
+  const reverseScale = preferences?.reverseColorscale ?? false;
+  // Always explicit stops, so that a reversed scale is drawn the same way with
+  // or without a floor (Plotly's own `reversescale` would not reach the stops
+  // built by `floorColorscale`).
+  const scale = useMemo(() => {
+    const named = (plotlyScales[colorscaleName] ??
+      plotlyScales.Viridis) as ColorStops;
+    return reverseScale ? reverseColorscale(named) : named;
+  }, [colorscaleName, reverseScale]);
   const colorscale = useMemo(() => {
     if (!floor || typeof floor === 'number' || !valueRange) {
-      return colorscaleName;
+      return scale;
     }
-    const scale = (plotlyScales[colorscaleName] ??
-      plotlyScales.Viridis) as ColorStops;
     return floorColorscale(
       scale,
       valueRange,
@@ -367,7 +381,7 @@ export const Heatmap2D = ({
       floor.value,
       contourColoring === 'fill' ? levels : null,
     );
-  }, [floor, valueRange, colorscaleName, contourColoring, levels]);
+  }, [floor, valueRange, scale, contourColoring, levels]);
   // The floor must not stretch the colours: pin them to the range of values,
   // from the floor itself when the floor is coloured (transparent)
   const pinnedRange =
@@ -453,11 +467,12 @@ export const Heatmap2D = ({
       } as Data,
 
       // Overlay geometries
-      ...(itemDataGrid?.geometries ?? []),
+      ...themedGeometries(itemDataGrid?.geometries ?? [], theme),
     ];
   }, [
     showContours,
     itemDataGrid?.geometries,
+    theme,
     colorscale,
     colouredFloor,
     logScale,

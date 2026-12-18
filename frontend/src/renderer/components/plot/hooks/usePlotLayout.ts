@@ -3,6 +3,14 @@ import { AxisType, Layout } from 'plotly.js';
 import { Configuration, DataGridPlot } from 'src/renderer/types';
 import { useIbexStore } from '../../../stores';
 import { axisVector } from '../../../derive/vectors';
+import {
+  PLOT_THEMES,
+  PlotThemeColors,
+  plotThemeAxis,
+  plotThemeLayout,
+  plotThemeModebar,
+  resolvePlotBackground,
+} from '../../../utils/plotTheme';
 
 interface UsePlotLayoutParams {
   itemDataGrid: DataGridPlot;
@@ -77,12 +85,28 @@ export function usePlotLayout({
     updatedConfiguration(newActive);
   }, [itemDataGrid.i, xType]);
 
-  return useMemo(
-    () => ({
-      xaxis: { showgrid: displayGrid, type: xType },
-      yaxis: { showgrid: displayGrid, type: yType },
-      yaxis2: { showgrid: displayGrid, type: y2Type },
-    }),
-    [displayGrid, xType, yType, y2Type],
-  );
+  const theme = usePlotTheme(itemDataGrid);
+
+  return useMemo(() => {
+    const axis = plotThemeAxis(theme);
+    return {
+      ...plotThemeLayout(theme),
+      xaxis: { showgrid: displayGrid, type: xType, ...axis },
+      yaxis: { showgrid: displayGrid, type: yType, ...axis },
+      yaxis2: { showgrid: displayGrid, type: y2Type, ...axis },
+      modebar: plotThemeModebar(theme),
+    };
+  }, [displayGrid, xType, yType, y2Type, theme]);
+}
+
+/**
+ * The colours a plot is drawn with: its own background choice, else the
+ * user's default, which may follow the app colour scheme. Subscribes to the
+ * appearance alone, so other store writes don't redraw the plot.
+ */
+export function usePlotTheme(itemDataGrid: DataGridPlot): PlotThemeColors {
+  const appearance = useIbexStore((state) => state.appearance);
+  return PLOT_THEMES[
+    resolvePlotBackground(itemDataGrid.plotBackground, appearance)
+  ];
 }

@@ -1,5 +1,14 @@
-import { Group, Select, Stack, Switch, TextInput } from '@mantine/core';
+import {
+  Group,
+  SegmentedControl,
+  Select,
+  Stack,
+  Switch,
+  Text,
+  TextInput,
+} from '@mantine/core';
 import { DataGridPlot } from '../../../types';
+import { PlotBackgroundSetting } from '../../../utils/plotTheme';
 import { axisVector, lineVector } from '../../../derive/vectors';
 
 interface CustomizeGlobalProps {
@@ -143,6 +152,35 @@ export const CustomizeGlobal = ({
           })
         }
       />
+
+      <Stack gap={4}>
+        <Text fw={500} size="sm">
+          Background
+        </Text>
+        <SegmentedControl
+          data-testid="customization-plot-background"
+          data={[
+            { label: 'Default', value: 'default' },
+            { label: 'White', value: 'white' },
+            { label: 'Grey', value: 'grey' },
+            { label: 'Dark', value: 'dark' },
+          ]}
+          value={customizedDataGrid.plotBackground ?? 'default'}
+          onChange={(value) =>
+            setCustomizedDataGrid({
+              ...customizedDataGrid,
+              plotBackground:
+                value === 'default'
+                  ? undefined
+                  : (value as PlotBackgroundSetting),
+            })
+          }
+          maw={340}
+        />
+        <Text size="xs" c="dimmed">
+          Default follows the plot background chosen in Appearance.
+        </Text>
+      </Stack>
     </Stack>
   );
 };
