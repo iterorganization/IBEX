@@ -85,10 +85,14 @@ A few things to keep in mind when combining two signals:
 Visual customization
 ----------------------------
 
+.. _customization-global:
+
 Global
 ~~~~~~~~~~~~
 
-Allows you to modify general parameters of a graph:
+Allows you to modify general parameters of a graph: its title, the type of its axes, whether the grid is displayed, and its **Background**.
+*Default* takes the default plot background chosen in **Appearance…** (see :ref:`Preferences menu`); *White*, *Grey* and *Dark* are kept for
+this graph alone, and saved with the configuration.
 
 .. image:: images/customization_global.png
    :alt: Global section of the visual customization
@@ -111,7 +115,8 @@ Heatmap
 The **Force axis ratio (1:1)** switch locks the x and y axes to the same scale. It is by default set to true if x and y axis share the same units in 2D plots.
 With **Apply to all plots** checked, the settings below are applied to all the 2D plots of the grid.
 
-- **Colorscale** of the heatmap.
+- **Colorscale** of the heatmap, among Plotly's sequential (Viridis, Cividis, Greys, Blues, ...), diverging (RdBu, Bluered, Picnic, Portland) and rainbow (Jet, Rainbow) scales.
+- **Reverse**: runs the colour scale the other way, the highest values taking its first colour. Some sequential scales (Greys, Blues, Greens, Reds) go from dark to light; reverse them for light low values.
 - **Log scale**: colours the values on a logarithmic scale. When the values span at least two powers of ten, the colorbar is labelled with the values at each power of ten; otherwise it shows log10 of the values. Hovering always shows the values themselves. Values of zero or below have no logarithm and are left blank.
 - **Color range**: what the colours span.
 
