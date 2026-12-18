@@ -32,6 +32,10 @@ Appearance
 
 **Appearance…** opens a window with two choices, applied when you click **Save** and kept for your next sessions (in ``~/.ibexConfig``):
 
+.. image:: images/appearance_preferences.png
+   :alt: Appearance window with the theme and the default plot background
+   :align: center
+
 - **Theme**: *Light* (default) or *Dark*, for the whole window: header, node tree, menus, windows and plots.
 - **Default plot background**: the background of the plots that don't choose their own (see :ref:`Visual customization <customization-global>`).
   *Follow theme* (default) draws the plots on white with the light theme and on dark grey with the dark theme. *White*, *Grey* and *Dark* keep that
