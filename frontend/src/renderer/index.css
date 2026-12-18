@@ -1,3 +1,24 @@
 body {
   background-color: #f0f0f0;
 }
+
+/* Mantine marks <html> with the colour scheme (`cssVariablesSelector`) */
+[data-mantine-color-scheme='dark'] body {
+  background-color: var(--mantine-color-dark-8);
+}
+
+/* Coordinate slider track (`VerticalSlider`) */
+:root {
+  --ibex-slider-track: var(--mantine-color-gray-2);
+  --ibex-slider-track-disabled: var(--mantine-color-gray-4);
+}
+
+[data-mantine-color-scheme='dark'] {
+  --ibex-slider-track: var(--mantine-color-dark-4);
+  --ibex-slider-track-disabled: var(--mantine-color-dark-6);
+}
+
+/* react-resizable draws its handle in black */
+[data-mantine-color-scheme='dark'] .react-resizable-handle {
+  filter: invert(1);
+}

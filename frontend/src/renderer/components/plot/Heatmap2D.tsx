@@ -43,7 +43,8 @@ import { countRedraw, countRender } from '../../utils/perf';
 import { axisVector, slabMatrix } from '../../derive/vectors';
 import { getPlotConfig } from './plotConfig';
 import { NoDataForURI } from '.';
-import { usePlotLayout } from './hooks/usePlotLayout';
+import { usePlotLayout, usePlotTheme } from './hooks/usePlotLayout';
+import { themedGeometries } from '../../utils/plotTheme';
 import { IconLink } from '@tabler/icons-react';
 
 interface Heatmap2DProps {
@@ -111,6 +112,7 @@ export const Heatmap2D = ({
   // Axis types and grid display, derived rather than pushed into the layout by
   // effects: Plotly compares `layout` by reference, so every push was a redraw.
   const axisLayout = usePlotLayout({ itemDataGrid });
+  const theme = usePlotTheme(itemDataGrid);
   // What the user changed with the mode bar (zoom, pan, autorange); merged last
   // so rebuilding the layout never discards it.
   const [userRelayout, setUserRelayout] =
@@ -465,11 +467,12 @@ export const Heatmap2D = ({
       } as Data,
 
       // Overlay geometries
-      ...(itemDataGrid?.geometries ?? []),
+      ...themedGeometries(itemDataGrid?.geometries ?? [], theme),
     ];
   }, [
     showContours,
     itemDataGrid?.geometries,
+    theme,
     colorscale,
     colouredFloor,
     logScale,

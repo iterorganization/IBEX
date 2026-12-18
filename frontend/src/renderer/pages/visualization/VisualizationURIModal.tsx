@@ -578,7 +578,9 @@ export const VisualizationURIModal = ({
             styles={{
               input: {
                 //green if success else default
-                borderColor: fromFileisSuccess ? '#00FF00' : '',
+                borderColor: fromFileisSuccess
+                  ? 'var(--mantine-color-green-6)'
+                  : '',
               },
             }}
             disabled={isLoading || isLoadingDbEntries}
@@ -644,9 +646,9 @@ export const VisualizationURIModal = ({
               input: {
                 //green if success else default
                 borderColor: fromURIisSuccess
-                  ? '#00FF00'
+                  ? 'var(--mantine-color-green-6)'
                   : isLoadedDbEntries && dataDbEntries.length > 0
-                    ? '#FFDD00'
+                    ? 'var(--mantine-color-yellow-6)'
                     : '',
               },
             }}

@@ -1,42 +1,36 @@
-import { IbexConfig } from '../types';
+import type { IbexConfig } from '../types/userPreferences';
+import { mergeIbexConfig } from './ibexConfig';
 
-export const updateIbexConfig = async (
-  path = '',
-  templateFolders = <string[]>[],
-) => {
-  const homePath = await window.api.fs.getHomePath();
-  const IbexConfPath = '/.ibexConfig';
+const IBEX_CONF_FILE = '/.ibexConfig';
 
-  const updatedConfig: IbexConfig = {
-    defaultConfigPath: path,
-    templateFolders: templateFolders,
-  };
+const ibexConfigPath = async () =>
+  (await window.api.fs.getHomePath()) + IBEX_CONF_FILE;
+
+/** What `~/.ibexConfig` holds, or null if it is missing, empty or unreadable. */
+const readStoredIbexConfig = async (): Promise<Partial<IbexConfig> | null> => {
+  const path = await ibexConfigPath();
+  try {
+    const data = await window.api.fs.readFile(path);
+    return data ? (JSON.parse(data) as Partial<IbexConfig>) : null;
+  } catch (error) {
+    console.warn(`Error reading '${path}': ${error}`);
+    return null;
+  }
+};
+
+/** Writes `changes` into `~/.ibexConfig`, keeping the other preferences. */
+export const updateIbexConfig = async (changes: Partial<IbexConfig> = {}) => {
+  const updatedConfig = mergeIbexConfig(await readStoredIbexConfig(), changes);
   window.api.fs.writeFile(
-    homePath + IbexConfPath,
+    await ibexConfigPath(),
     JSON.stringify(updatedConfig, null, 2),
   );
-
   return updatedConfig;
 };
 
-export const readIbexConfig = async function () {
-  const homePath = await window.api.fs.getHomePath();
-  const IbexConfPath = '/.ibexConfig';
-  let data: string;
-  try {
-    data = await window.api.fs.readFile(homePath + IbexConfPath);
-
-    if (!data) {
-      const ibexConfig = await updateIbexConfig();
-      return ibexConfig;
-    }
-
-    // Get default template folders
-    const userPreferences: IbexConfig = data && JSON.parse(data);
-    return userPreferences;
-  } catch (error) {
-    console.warn(`Error reading '${homePath + IbexConfPath}': ${error}`);
-    const ibexConfig = await updateIbexConfig();
-    return ibexConfig;
-  }
+/** The user's preferences; a missing or unreadable file is reset to defaults. */
+export const readIbexConfig = async function (): Promise<IbexConfig> {
+  const stored = await readStoredIbexConfig();
+  if (stored) return mergeIbexConfig(stored, {});
+  return updateIbexConfig();
 };

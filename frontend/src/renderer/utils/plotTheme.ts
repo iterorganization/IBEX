@@ -35,6 +35,8 @@ export interface PlotThemeColors {
   grid: string;
   /** Axis lines and the zero line. */
   line: string;
+  /** Geometry outlines drawn in black, the default colour of outlines. */
+  outline: string;
   /** Mode bar icons. */
   modebar: string;
   modebarActive: string;
@@ -48,6 +50,7 @@ export const PLOT_THEMES: Record<PlotBackground, PlotThemeColors> = {
     axisTitle: '#7f7f7f',
     grid: '#e5e5e5',
     line: '#444444',
+    outline: 'black',
     modebar: 'rgba(68, 68, 68, 0.3)',
     modebarActive: 'rgba(68, 68, 68, 0.7)',
   },
@@ -59,6 +62,7 @@ export const PLOT_THEMES: Record<PlotBackground, PlotThemeColors> = {
     axisTitle: '#7f7f7f',
     grid: '#ffffff',
     line: '#444444',
+    outline: 'black',
     modebar: 'rgba(68, 68, 68, 0.3)',
     modebarActive: 'rgba(68, 68, 68, 0.7)',
   },
@@ -71,6 +75,7 @@ export const PLOT_THEMES: Record<PlotBackground, PlotThemeColors> = {
     axisTitle: '#a0a0a0',
     grid: '#454545',
     line: '#c9c9c9',
+    outline: '#e0e0e0',
     modebar: 'rgba(201, 201, 201, 0.4)',
     modebarActive: 'rgba(201, 201, 201, 0.9)',
   },
@@ -116,4 +121,21 @@ export function plotThemeModebar(
     color: theme.modebar,
     activecolor: theme.modebarActive,
   };
+}
+
+/**
+ * Geometry outlines on `theme`: the default black ones take the theme's
+ * outline colour, those the user coloured keep theirs. The geometries given
+ * are returned as they are when nothing changes.
+ */
+export function themedGeometries<G extends { line?: { color?: string } }>(
+  geometries: G[],
+  theme: PlotThemeColors,
+): G[] {
+  if (theme.outline === 'black') return geometries;
+  return geometries.map((geometry) =>
+    geometry.line?.color === 'black'
+      ? { ...geometry, line: { ...geometry.line, color: theme.outline } }
+      : geometry,
+  );
 }

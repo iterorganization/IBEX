@@ -5,6 +5,7 @@ import {
   plotThemeAxis,
   plotThemeLayout,
   resolvePlotBackground,
+  themedGeometries,
 } from './plotTheme';
 
 const appearance = (
@@ -65,5 +66,30 @@ describe('plot theme layout', () => {
   it('draws 1-D and 2-D plots on white by default', () => {
     expect(PLOT_THEMES.white.plot).to.equal('#ffffff');
     expect(PLOT_THEMES.white.paper).to.equal('#ffffff');
+  });
+});
+
+describe('themedGeometries', () => {
+  const black = { line: { color: 'black', width: 2 } };
+  const orange = { line: { color: 'orange', width: 2 } };
+
+  it('leaves the geometries alone on light backgrounds', () => {
+    const geometries = [black, orange];
+    expect(themedGeometries(geometries, PLOT_THEMES.white)).to.equal(
+      geometries,
+    );
+  });
+
+  it('lightens the black outlines on dark, not the coloured ones', () => {
+    const [outline, coloured] = themedGeometries(
+      [black, orange],
+      PLOT_THEMES.dark,
+    );
+    expect(outline.line).to.deep.equal({
+      color: PLOT_THEMES.dark.outline,
+      width: 2,
+    });
+    expect(coloured).to.equal(orange);
+    expect(black.line.color).to.equal('black');
   });
 });

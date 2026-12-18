@@ -87,7 +87,10 @@ export function TemplateModalContent({
 
   const saveFoldersInConfig = useCallback(() => {
     setIsSavingTemplatePreferences(false);
-    updateIbexConfig(defaultConfig, folderPathList);
+    updateIbexConfig({
+      defaultConfigPath: defaultConfig,
+      templateFolders: folderPathList,
+    });
     closeTemplateModal();
     showNotification({
       title: 'Template folders updated',
@@ -150,7 +153,11 @@ export function TemplateModalContent({
             size="sm"
             w="100%"
             icon={
-              <ThemeIcon variant="white" color="black" size={24}>
+              <ThemeIcon
+                variant="transparent"
+                c="var(--mantine-color-text)"
+                size={24}
+              >
                 <IconFolder size={16} />
               </ThemeIcon>
             }

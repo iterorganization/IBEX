@@ -1,4 +1,5 @@
 import { MantineProvider } from '@mantine/core';
+import { ColorSchemeSync } from './components/preferences/ColorSchemeSync';
 import { StrictMode, useEffect } from 'react';
 import { AppRouter } from './router';
 import { Notifications } from '@mantine/notifications';
@@ -91,7 +92,8 @@ export function App() {
   return (
     <div>
       <StrictMode>
-        <MantineProvider cssVariablesSelector="html">
+        <MantineProvider cssVariablesSelector="html" defaultColorScheme="light">
+          <ColorSchemeSync />
           <Notifications />
           <ModalsProvider>
             <AppRouter />

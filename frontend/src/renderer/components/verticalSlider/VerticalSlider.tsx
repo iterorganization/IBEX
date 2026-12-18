@@ -116,8 +116,8 @@ export const VerticalSlider = ({
           height,
           backgroundColor:
             disabled || !data
-              ? 'var(--mantine-color-gray-4)'
-              : 'var(--mantine-color-gray-2)',
+              ? 'var(--ibex-slider-track-disabled)'
+              : 'var(--ibex-slider-track)',
           position: 'relative',
           borderRadius: '8px',
           cursor: disabled || !data ? 'not-allowed' : 'pointer',
@@ -146,7 +146,7 @@ export const VerticalSlider = ({
             color="var(--mantine-color-blue-7)"
             width={22}
             height={22}
-            fill="white"
+            fill="var(--mantine-color-body)"
             strokeWidth={6}
             style={{
               position: 'absolute',
